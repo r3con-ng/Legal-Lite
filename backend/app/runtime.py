@@ -88,7 +88,7 @@ class Runtime:
 
     def maintenance(self, reconcile: bool = False):
         with self.lock, self.db.begin() as db:
-            if reconcile:
+            if reconcile and not self.storage.is_remote:
                 for directory in self.storage.root.iterdir():
                     key = directory.name.removeprefix(".deleting-")
                     try:
@@ -105,7 +105,7 @@ class Runtime:
                         self.storage.purge(directory)
             expired = db.execute(select(Report, Analysis.document_id).join(Analysis).where(Report.expires_at <= utcnow()))
             for report, doc_id in expired:
-                self.storage.report(doc_id, report.id).unlink(missing_ok=True)
+                self.storage.remove(self.storage.report(doc_id, report.id))
                 db.delete(report)
             db.execute(delete(AuthSession).where(AuthSession.expires_at <= utcnow()))
 
@@ -143,7 +143,7 @@ class Runtime:
                 if not (doc := db.get(Document, identifier)):
                     return
                 doc.status = "processing"
-                data = self.storage.original(identifier).read_bytes()
+                data = self.storage.read(self.storage.original(identifier))
             pages = extract(data, doc.kind, self.settings, doc.language_hint)
             with self.lock, self.db.begin() as db:
                 if row := db.get(Document, identifier):
@@ -211,11 +211,11 @@ class Runtime:
             with self.lock, self.db.begin() as db:
                 if row := db.get(Report, identifier):
                     file_path = self.storage.report(doc.id, identifier)
-                    self.storage.write(file_path, pdf)
+                    self.storage.write(file_path, pdf, content_type="application/pdf")
                     row.status, row.expires_at = "completed", utcnow() + timedelta(hours=self.settings.report_hours)
         except Exception as exc:
             if file_path is not None:
-                file_path.unlink(missing_ok=True)
+                self.storage.remove(file_path)
             log.error("report_failed type=%s", type(exc).__name__)
             self.mark_failed(Report, identifier, "REPORT_FAILED")
 

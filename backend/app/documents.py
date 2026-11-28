@@ -54,13 +54,18 @@ async def upload(request: Request, runtime: RT, owner: Owner, background: Backgr
             path = runtime.storage.original(identifier)
             try:
                 with runtime.lock, runtime.db.begin() as db:
-                    runtime.storage.write(path, raw)
+                    media_type = "application/pdf" if kind == "pdf" else DOCX
+                    runtime.storage.write(path, raw, content_type=media_type)
                     db.add(Document(id=identifier, owner_id=owner.id, filename=name, kind=kind, status="uploaded",
                                     mime_type=PDF if kind == "pdf" else DOCX, page_count=page_count,
                                     size_bytes=len(raw), language_hint=language))
             except Exception:
-                if path.parent.exists():
-                    runtime.storage.purge(path.parent)
+                directory = runtime.storage.directory(identifier)
+                if runtime.storage.is_remote or directory.exists():
+                    try:
+                        runtime.storage.purge(directory)
+                    except Exception as cleanup_error:
+                        log.error("upload_cleanup_failed type=%s", type(cleanup_error).__name__)
                 raise
             submit(runtime.extract_job, identifier)
             return Uploaded(document_id=identifier, status="uploaded", filename=name)
@@ -111,7 +116,7 @@ def preview(document_id: UUID, page: int, runtime: RT, owner: Owner):
         doc = require_document(db, document_id, owner.id)
         if doc.kind != "pdf" or not doc.page_count or not 1 <= page <= doc.page_count:
             raise APIError("NOT_FOUND")
-        data = runtime.storage.original(doc.id).read_bytes()
+        data = runtime.storage.read(runtime.storage.original(doc.id))
     try:
         return Response(preview_png(data, page), media_type="image/png")
     except (DocumentError, RuntimeError, ValueError) as exc:
@@ -120,6 +125,17 @@ def preview(document_id: UUID, page: int, runtime: RT, owner: Owner):
 
 @router.delete("/{document_id}", status_code=204)
 def delete_document(document_id: UUID, runtime: RT, owner: Owner):
+    if runtime.storage.is_remote:
+        with runtime.lock, runtime.db.begin() as db:
+            doc = require_document(db, document_id, owner.id)
+            identifier = doc.id
+            db.delete(doc)
+        try:
+            runtime.storage.purge(runtime.storage.directory(identifier))
+        except Exception as exc:
+            log.error("deletion_cleanup_failed type=%s", type(exc).__name__)
+        return Response(status_code=204)
+
     staged = None
     with runtime.lock:
         try:

@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -37,7 +37,16 @@ class Settings(BaseSettings):
     cloud_inference_enabled: bool = False
     cloud_provider_api_key: SecretStr = SecretStr("")
     cloud_model: str = "gpt-4.1-mini"
-    report_font_dir: Path | None = None
+    report_font_dir: Path | None = Path(__file__).resolve().parent / "data" / "fonts"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def use_psycopg_driver(cls, value: str) -> str:
+        if value.startswith("postgres://"):
+            return "postgresql+psycopg://" + value.removeprefix("postgres://")
+        if value.startswith("postgresql://"):
+            return "postgresql+psycopg://" + value.removeprefix("postgresql://")
+        return value
 
     @property
     def max_upload_bytes(self) -> int:

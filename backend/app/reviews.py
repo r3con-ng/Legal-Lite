@@ -140,7 +140,7 @@ def download(report_id: UUID, runtime: RT, owner: Owner):
         if report.status != "completed":
             raise APIError("REPORT_NOT_READY")
         try:
-            data = runtime.storage.report(document_id, report.id).read_bytes()
+            data = runtime.storage.read(runtime.storage.report(document_id, report.id))
         except FileNotFoundError as exc:
             raise APIError("NOT_FOUND") from exc
     return Response(data, media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="legal-lite-review.pdf"'})
