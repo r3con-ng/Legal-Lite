@@ -2,6 +2,8 @@
 
 **Understand legal documents without needing legal language expertise.**
 
+**[Open the live demo](https://legal-lite-ng.vercel.app)**
+
 Legal Lite is a privacy-aware document assistant for Indian rental agreements. It presents clauses in plain English and Hindi, highlights passages that may need attention, and answers questions with references to the uploaded document and a small, curated legal-source collection.
 
 > Legal Lite provides document understanding and general legal information, not legal advice. Attention flags are review prompts; they are not findings about legality, enforceability, or validity. Consult a qualified lawyer before making legal decisions.
