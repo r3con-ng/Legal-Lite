@@ -1,7 +1,5 @@
 import type { NextConfig } from "next";
 
-const backend = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
-
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
@@ -10,6 +8,11 @@ const config: NextConfig = {
     return [{ source: "/", has: [{ type: "query", key: "document" }], destination: "/workspace", permanent: false }];
   },
   async rewrites() {
+    // Vercel Services routes public requests to the frontend service. Its API
+    // Route Handler uses the BACKEND_URL binding at runtime. Local and Compose
+    // development keep the direct backend rewrite.
+    if (process.env.VERCEL) return [];
+    const backend = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
     return [{ source: "/api/v1/:path*", destination: `${backend}/api/v1/:path*` }];
   },
   async headers() {
