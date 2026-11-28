@@ -1,240 +1,135 @@
-"use client";
+import { ArrowRight, ArrowUpRight, BookOpenText, FileUp, LockKeyhole, MessageSquareText } from "lucide-react";
+import Link from "next/link";
+import { Brand } from "../components/brand";
+import { disclaimer } from "../lib/api";
+import { privacyHref, sampleHref, signInHref, workspacePath } from "../lib/routes";
+import "./landing.css";
 
-import {
-  ArrowRight, ChevronRight, CircleHelp, FilePlus2, FileText, FolderOpen, LockKeyhole, LogOut, Scale, ShieldCheck,
-  Sparkles, UserRound,
-} from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { Home, HowItWorks, PrivacyGuide } from "../components/home";
-import { Modal, Notice, Waiting } from "../components/ui";
-import { Workspace } from "../components/workspace";
-import { api, ApiError, type Capabilities, type DemoFixture, disclaimer, type DocumentInfo,
-  type Language, message, uploadFile, type User } from "../lib/api";
-import demoData from "../lib/demo.json";
+const steps = [
+  { icon: FileUp, title: "Upload an agreement", description: "Bring a PDF or Word file. Scanned PDFs can be read with English or Hindi OCR when it’s enabled." },
+  { icon: BookOpenText, title: "Read the clauses", description: "Compare the original with an explanation in English or Hindi. Follow each flag back to the wording that prompted it." },
+  { icon: MessageSquareText, title: "Ask and export", description: "Ask about a term, check the cited page, or save a PDF with both languages and the evidence." },
+];
 
-const demo = demoData as DemoFixture;
-const defaultCaps: Capabilities = { max_upload_mb: 20, max_document_pages: 100, cloud_available: false, cloud_display_name: null };
-const sampleKind = "sample";
-type View = "new" | "documents" | "workspace" | "guide" | "privacy";
-type AuthMode = "register" | "login";
-
-export default function LegalLite() {
-  const [view, setView] = useState<View>("new");
-  const [id, setId] = useState<string | null>(null);
-  const [user, setUser] = useState<User | null>(null);
-  const [caps, setCaps] = useState(defaultCaps);
-  const [auth, setAuth] = useState<AuthMode | null>(null);
-  const [requestedLibrary, setRequestedLibrary] = useState(false);
-  const [capsError, setCapsError] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
-  const [recent, setRecent] = useState<{ file: File; hint: Language } | null>(null);
-  const [upload, setUpload] = useState<{ filename: string; progress: number; busy: boolean } | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
-  const uploadController = useRef<AbortController | null>(null);
-  const startup = useRef(false);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    const key = new URLSearchParams(window.location.search).get("document");
-    if (key === sampleKind && !startup.current) {
-      // Resolve shared synthetic demo URLs without requiring an API session.
-      queueMicrotask(() => { if (!ctrl.signal.aborted && !startup.current) { setId(sampleKind); setView("workspace"); } });
-    }
-    api.capabilities(ctrl.signal).then(setCaps).catch(() => { if (!ctrl.signal.aborted) setCapsError(true); });
-    api.me(ctrl.signal).then((account) => {
-      if (ctrl.signal.aborted) return;
-      setUser(account);
-      if (!startup.current && key && /^[0-9a-f-]{36}$/i.test(key)) { setId(key); setView("workspace"); }
-    }).catch(() => { /* A signed-out visitor can use the offline sample. */ });
-    return () => ctrl.abort();
-  }, []);
-
-  useEffect(() => () => uploadController.current?.abort(), []);
-
-  function navigate(target: View, key: string | null = null) {
-    startup.current = true;
-    const url = new URL(window.location.href);
-    if (key) url.searchParams.set("document", key);
-    else url.searchParams.delete("document");
-    window.history.replaceState(null, "", url);
-    setId(key); setView(target); setStatus(null); window.scrollTo(0, 0);
-  }
-
-  async function doUpload(file: File, hint: Language) {
-    if (uploadController.current) return;
-    navigate("new"); setUploadError(null); setUpload({ filename: file.name, progress: 0, busy: true });
-    const ctrl = new AbortController(); uploadController.current = ctrl;
-    try {
-      const saved = await uploadFile(file, (progress) => setUpload({ filename: file.name, progress, busy: true }), ctrl.signal, hint);
-      if (ctrl.signal.aborted) return;
-      setUpload(null); setRecent(null); navigate("workspace", saved.document_id);
-    } catch (cause) {
-      setUpload({ filename: file.name, progress: 0, busy: false });
-      if (ctrl.signal.aborted) setUploadError("Upload canceled. Try again when you’re ready.");
-      else {
-        setUploadError(message(cause));
-        if (cause instanceof ApiError && cause.status === 401) { setUser(null); setAuth("login"); }
-      }
-    } finally { uploadController.current = null; }
-  }
-
-  function chooseFile(file: File, hint: Language) {
-    setUploadError(null); setRecent(null); setUpload(null);
-    if (!/\.(pdf|docx)$/i.test(file.name)) { setUploadError("Choose a PDF (.pdf) or Word document (.docx)."); return; }
-    if (!file.size) { setUploadError("This file is empty. Choose another copy."); return; }
-    if (file.size > caps.max_upload_mb * 1024 * 1024) { setUploadError(`This file exceeds the ${caps.max_upload_mb} MB upload limit.`); return; }
-    setRecent({ file, hint });
-    if (!user) { setUpload({ filename: file.name, progress: 0, busy: false }); setAuth("register"); return; }
-    void doUpload(file, hint);
-  }
-
-  function openLibrary() {
-    if (user) navigate("documents");
-    else { setRequestedLibrary(true); setAuth("login"); }
-  }
-
-  function closeAuth() {
-    setAuth(null); setRequestedLibrary(false);
-    if (!user && recent) { setRecent(null); setUpload(null); setUploadError(null); }
-  }
-
-  function onAuth(account: User) {
-    setUser(account); setAuth(null); setCapsError(false);
-    if (recent) void doUpload(recent.file, recent.hint);
-    else if (requestedLibrary) navigate("documents");
-    setRequestedLibrary(false);
-    void api.capabilities().then(setCaps).catch(() => {});
-  }
-
-  async function liveDemo() {
-    navigate("new"); setUploadError(null);
-    try {
-      const response = await fetch("/demo/rental-agreement.pdf");
-      if (!response.ok) throw new Error("The sample file could not be loaded. Try again.");
-      chooseFile(new File([await response.blob()], "Sample Rental Agreement.pdf", { type: "application/pdf" }), "en");
-    } catch (cause) { setUploadError(message(cause)); }
-  }
-
-  async function logout() {
-    setSigningOut(true); setStatus(null);
-    try {
-      await api.logout(); uploadController.current?.abort(); setUser(null); setRecent(null); setUpload(null);
-      navigate("new");
-    } catch (cause) { setStatus(message(cause)); }
-    finally { setSigningOut(false); }
-  }
-
-  const sample = () => navigate("workspace", sampleKind);
-  const viewName = view === "new" ? "New analysis" : view === "documents" ? "My documents" : view === "workspace" ?
-    (id === sampleKind ? "Sample review" : "Agreement review") : view === "guide" ? "How it works" : "Privacy & limits";
-  return <div className="app-shell">
+export default function Landing() {
+  return <div className="landing" id="top">
     <a className="skip-link" href="#main-content">Skip to content</a>
-    <aside className="sidebar" aria-label="Main navigation">
-      <button className="brand" type="button" onClick={() => navigate("new")}><span className="brand-mark"><Scale size={23} strokeWidth={1.65}/></span>
-        <span><strong>Legal Lite</strong><small>AGREEMENT REVIEW</small></span></button>
-      <nav className="side-nav">
-        <span className="nav-label">WORKSPACE</span>
-        <button type="button" className={view === "new" ? "selected" : ""} aria-current={view === "new" ? "page" : undefined} onClick={() => navigate("new")}><FilePlus2 size={19}/> New analysis</button>
-        <button type="button" className={view === "documents" || (view === "workspace" && id !== sampleKind) ? "selected" : ""}
-          aria-current={view === "documents" ? "page" : undefined} onClick={openLibrary}><FolderOpen size={19}/> My documents</button>
-        <span className="nav-label nav-label--resources">RESOURCES</span>
-        <button type="button" className={view === "guide" ? "selected" : ""} aria-current={view === "guide" ? "page" : undefined} onClick={() => navigate("guide")}><CircleHelp size={19}/> How it works</button>
-        <button type="button" className={view === "privacy" ? "selected" : ""} aria-current={view === "privacy" ? "page" : undefined} onClick={() => navigate("privacy")}><ShieldCheck size={19}/> Privacy &amp; limits</button>
+    <div className="public-utility"><div className="site-width">
+      <span>Document guide / India</span>
+      <Link href={signInHref} prefetch={false}>Sign in <ArrowUpRight size={13} aria-hidden="true" /></Link>
+    </div></div>
+    <header className="public-header"><div className="site-width public-nav-row">
+      <Brand />
+      <nav aria-label="About Legal Lite">
+        <a href="#project">The project</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#privacy">Privacy</a>
       </nav>
-      <div className="sidebar-bottom"><span className="rail-accent"><LockKeyhole size={19} /></span><div><strong>Private by design.</strong><p>Your documents are only visible to you.</p></div></div>
-    </aside>
-    <div className="main-shell">
-      <header className="topbar">
-        <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={14} aria-hidden="true" /><strong>{viewName}</strong></div>
-        <div className="top-actions"><span className="top-badge"><span className="status-dot" />Local-first</span>
-          {user ? <><span className="user-label" title={user.email}><UserRound size={16} />{user.email}</span>
-            <button className="icon-button" type="button" onClick={() => void logout()} disabled={signingOut} aria-label="Sign out" title="Sign out"><LogOut size={17}/></button></> :
-            <button className="button button--secondary top-auth" type="button" onClick={() => setAuth("login")}><UserRound size={15} /> Sign in</button>}
+      <Link className="button button--primary" href={workspacePath} prefetch={false}>Open workspace <ArrowUpRight size={15} aria-hidden="true" /></Link>
+    </div></header>
+
+    <main id="main-content" tabIndex={-1}>
+      <section className="landing-hero" aria-labelledby="hero-title">
+        <div className="site-width hero-layout">
+          <div className="hero-copy">
+            <p className="eyebrow accent-rule">Indian rental agreements</p>
+            <h1 id="hero-title">Read between<br /> the legal lines.</h1>
+            <p className="hero-lede">Understand what your rental agreement says, what it leaves out, and where to look before you sign.</p>
+            <div className="hero-actions">
+              <Link className="button button--paper" href={workspacePath} prefetch={false}>Open workspace <ArrowRight size={17} aria-hidden="true" /></Link>
+              <Link className="button button--outline" href={sampleHref} prefetch={false}>Try a sample <ArrowUpRight size={16} aria-hidden="true" /></Link>
+            </div>
+            <p className="hero-note">The fictional sample doesn’t require an account.</p>
+          </div>
+          <AgreementIllustration />
         </div>
-      </header>
-      <main className="main-content" id="main-content" tabIndex={-1}>
-        {status && <Notice error>{status}</Notice>}
-        {capsError && user && view !== "workspace" && <Notice error>The API could not be reached. The synthetic sample remains available.</Notice>}
-        {view === "new" && <Home caps={caps} upload={upload} onFile={chooseFile} onSample={sample}
-          cancel={() => uploadController.current?.abort()} error={uploadError} retry={() => { if (recent) chooseFile(recent.file, recent.hint); }} />}
-        {view === "documents" && <Library open={(documentId) => navigate("workspace", documentId)} create={() => navigate("new")} />}
-        {view === "guide" && <HowItWorks onSample={sample} />}
-        {view === "privacy" && <PrivacyGuide />}
-        {view === "workspace" && id && <Workspace key={id} id={id} caps={caps} demo={id === sampleKind ? demo : undefined}
-          back={() => navigate(id === sampleKind ? "new" : "documents")} removed={() => {navigate("documents"); setStatus(null);}} onLiveDemo={() => void liveDemo()} />}
-        <footer className="site-footer"><span><Scale size={14} /> Legal Lite</span><p>{disclaimer}</p></footer>
-      </main>
-    </div>
-    {auth && <AuthForm key={auth} mode={auth} close={closeAuth} toggle={() => setAuth(auth === "register" ? "login" : "register")}
-      pendingFile={recent?.file.name} onAuth={onAuth} />}
+        <div className="site-width hero-index">
+          <nav className="explore-strip" aria-label="Explore Legal Lite">
+            <a href="#project"><span className="strip-index">01 / THE PROJECT</span><strong>See the wording</strong>
+              <span>What a deposit clause can leave unsaid.</span><i><ArrowRight size={15} aria-hidden="true" /></i></a>
+            <Link href={sampleHref} prefetch={false}><span className="strip-index">02 / THE DEMO</span><strong>Explore a sample review</strong>
+              <span>Try the complete review with a fictional lease.</span><i><ArrowUpRight size={15} aria-hidden="true" /></i></Link>
+            <a href="#privacy"><span className="strip-index">03 / PRIVACY</span><strong>Know what’s shared</strong>
+              <span>How Legal Lite handles your agreement.</span><i><ArrowRight size={15} aria-hidden="true" /></i></a>
+          </nav>
+          <div className="hero-meta"><span>PDF &amp; DOCX</span><span>English &amp; <span lang="hi">हिन्दी</span></span><span>Page-linked evidence</span></div>
+        </div>
+      </section>
+
+      <section id="project" className="site-width landing-section project-section" aria-labelledby="project-title">
+        <div className="landing-section-copy">
+          <p className="eyebrow accent-rule">01 / The project</p>
+          <h2 id="project-title">The wording matters.</h2>
+          <p>A refundable deposit is one thing. Knowing when you’ll get it back is another. Legal Lite keeps the agreement in view so you can check the details yourself.</p>
+          <Link className="text-arrow" href={sampleHref} prefetch={false}>Open the sample review <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        </div>
+        <figure className="evidence-card" aria-labelledby="evidence-title">
+          <figcaption id="evidence-title"><span>Fictional agreement</span><span>§ 03 / P. 01</span></figcaption>
+          <div className="evidence-body">
+            <p className="eyebrow">Original wording</p>
+            <blockquote>“The landlord will refund the balance after handover, minus unpaid rent and documented damage.”</blockquote>
+            <div className="evidence-note"><span className="eyebrow">Question to ask</span><p>How long after handover will I get my deposit back?</p></div>
+          </div>
+        </figure>
+      </section>
+
+      <section id="how-it-works" className="landing-workflow" aria-labelledby="workflow-title">
+        <div className="site-width landing-section">
+          <p className="eyebrow accent-rule">02 / How it works</p>
+          <h2 id="workflow-title">From file to review.</h2>
+          <ol className="workflow-list">
+            {steps.map(({ icon: Icon, title, description }, index) => <li key={title}>
+              <div className="workflow-step"><span>0{index + 1}</span><Icon size={26} strokeWidth={1.55} aria-hidden="true" /></div>
+              <h3>{title}</h3><p>{description}</p>
+            </li>)}
+          </ol>
+          <Link className="button button--primary" href={workspacePath} prefetch={false}>Start a review <ArrowRight size={17} aria-hidden="true" /></Link>
+        </div>
+      </section>
+
+      <section id="privacy" className="landing-privacy" aria-labelledby="privacy-title">
+        <div className="site-width landing-section privacy-layout">
+          <div className="landing-section-copy">
+            <p className="eyebrow accent-rule">03 / Privacy</p>
+            <h2 id="privacy-title">Your agreement stays in your workspace.</h2>
+            <Link className="text-arrow" href={privacyHref} prefetch={false}>Read the privacy and usage limits <ArrowUpRight size={16} aria-hidden="true" /></Link>
+          </div>
+          <dl className="privacy-list">
+            <div><dt><LockKeyhole size={17} aria-hidden="true" /> Private access</dt><dd>Sign in to upload or reopen a real agreement. You can delete it and its review from the active workspace.</dd></div>
+            <div><dt>Local inference by default</dt><dd>The server hosting Legal Lite processes the agreement, not necessarily your device. Chat never uses a cloud model.</dd></div>
+            <div><dt>Consent before cloud use</dt><dd>If the optional provider is enabled, only limited rental terms are sent, and only if you choose cloud analysis for that run.</dd></div>
+          </dl>
+        </div>
+      </section>
+    </main>
+
+    <footer className="public-footer"><div className="site-width">
+      <div className="public-footer-row"><Brand /><span>A reading aid for Indian rental agreements.</span>
+        <a className="text-arrow" href="#top">Back to top <ArrowUpRight size={15} aria-hidden="true" /></a></div>
+      <p>{disclaimer}</p>
+    </div></footer>
   </div>;
 }
 
-function AuthForm({ mode, close, toggle, pendingFile, onAuth }: {
-  mode: AuthMode; close: () => void; toggle: () => void; pendingFile?: string; onAuth: (user: User) => void;
-}) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const register = mode === "register";
-  async function signIn(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError(null);
-    try { onAuth(await api.auth(mode, email, password)); }
-    catch (cause) { setError(message(cause)); setBusy(false); }
-  }
-  return <Modal heading={register ? "Create an account" : "Sign in to Legal Lite"} close={() => { if (!busy) close(); }}>
-    <p className="dialog-copy">{pendingFile ? `Sign in or create an account to privately upload ${pendingFile}.` : "Open your private agreement workspace. You can try the fictional sample without an account."}</p>
-    <form className="auth-form" onSubmit={signIn}>
-      <label>Email<input type="email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required /></label>
-      <label>Password<input type="password" name="password" autoComplete={register ? "new-password" : "current-password"}
-        value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} maxLength={128} required />
-        {register && <small>Use at least 12 characters.</small>}</label>
-      {error && <Notice error>{error}</Notice>}
-      <button className="button button--primary" disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"} <ArrowRight size={16} /></button>
-    </form>
-    <p className="dialog-switch">{register ? "Already have an account?" : "New to Legal Lite?"} <button type="button" className="link-button" disabled={busy} onClick={toggle}>
-      {register ? "Sign in" : "Create an account"}</button></p>
-  </Modal>;
-}
-
-function Library({ create, open }: { create: () => void; open: (id: string) => void }) {
-  const [items, setItems] = useState<DocumentInfo[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    api.documents(null, controller.signal).then((data) => { setItems(data.items); setCursor(data.next_cursor); }).catch((cause) => {
-      if (!controller.signal.aborted) setError(message(cause));
-    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [revision]);
-
-  async function more() {
-    if (!cursor || loading) return;
-    setLoading(true); setError(null);
-    try { const data = await api.documents(cursor); setItems((previous) => [...previous, ...data.items]); setCursor(data.next_cursor); }
-    catch (cause) { setError(message(cause)); }
-    finally { setLoading(false); }
-  }
-
-  return <section className="library" aria-labelledby="library-title">
-    <div className="workspace-heading"><div><p className="eyebrow"><FolderOpen size={15} /> YOUR WORKSPACE</p><h1 id="library-title">My documents</h1>
-      <p>Continue a review or start a new one. Only you can access these files.</p></div>
-      <button className="button button--primary" type="button" onClick={create}><FilePlus2 size={17} /> New analysis</button></div>
-    {error && <Notice error>{error} <button className="link-button" type="button" onClick={() => {setLoading(true); setError(null); setRevision((n) => n + 1);}}>Retry library</button></Notice>}
-    {loading && <Waiting>Loading documents…</Waiting>}
-    {!loading && !items.length && !error && <div className="card empty-card"><span className="feature-icon"><Sparkles size={22}/></span>
-      <h2>No agreements yet</h2><p>Upload a PDF or DOCX to build your document library.</p><button className="button button--primary" onClick={create}>Upload an agreement <ArrowRight size={16}/></button></div>}
-    {!!items.length && <ul className="card library-list">{items.map((doc) => <li key={doc.document_id}>
-      <button type="button" onClick={() => open(doc.document_id)}><span className="feature-icon"><FileText size={20}/></span><span className="library-name"><strong>{doc.filename}</strong>
-        <small>{doc.kind.toUpperCase()} · {doc.page_count ? `${doc.page_count} ${doc.page_count === 1 ? "page" : "pages"} · ` : ""}{new Date(doc.created_at).toLocaleDateString()}</small></span>
-        <span className={`tag${doc.status === "ready" ? " tag--green" : doc.status === "failed" ? " tag--high" : ""}`}>
-          {doc.status === "ready" ? doc.latest_analysis_id ? "Review saved" : "Ready" : doc.status === "failed" ? "Needs attention" : "Processing"}</span><ChevronRight size={18}/></button>
-    </li>)}</ul>}
-    {cursor && <button className="button button--secondary" type="button" disabled={loading} onClick={() => void more()}>Load more documents</button>}
-  </section>;
+function AgreementIllustration() {
+  return <figure className="agreement-art" aria-hidden="true">
+    <div className="artboard">
+      <div className="art-frame"><span>FIG. 01</span><span>LEASE / 01</span></div>
+      <div className="art-sheet art-sheet--rear" />
+      <div className="art-sheet art-sheet--middle">
+        <span className="art-middle-mark">02</span><div className="art-lines" /><div className="art-lines" />
+      </div>
+      <div className="art-sheet art-sheet--front">
+        <div className="art-sheet-head"><span>Specimen / India</span><span>01</span></div>
+        <p className="art-title">Rental<br />Agreement</p>
+        <div className="art-lines" />
+        <div className="art-highlight"><span>§ 03 / Security deposit</span><strong>INR 24,000</strong></div>
+        <div className="art-lines art-lines--short" />
+        <div className="art-sheet-foot"><span>Example property</span><span>1 of 3</span></div>
+      </div>
+      <div className="art-connector" />
+      <div className="art-annotation"><div><span /> Page 01 · § 03</div><p>No refund deadline given.</p></div>
+    </div>
+    <figcaption><span /> Annotated fictional agreement</figcaption>
+  </figure>;
 }

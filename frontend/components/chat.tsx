@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, FileText, MessageCircle, Plus, Send, Sparkles } from "lucide-react";
+import { BookOpen, FileText, MessageCircle, MessageSquareText, Plus, Send } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, type Answer, type ChatMessage, type ChatSession, type Citation, type DemoFixture, type Language, message } from "../lib/api";
 import { Notice, Waiting } from "./ui";
@@ -104,7 +104,7 @@ export function ChatPanel({ docId, analysisId, lang, demo, suggested, onClearSug
     </div>
     <div className="chat-log" ref={log} role="log" aria-live="polite">
       {loading && <Waiting>Loading conversation…</Waiting>}
-      {!loading && !messages.length && !pending && <div className="chat-empty"><span className="feature-icon"><Sparkles size={20} /></span>
+      {!loading && !messages.length && !pending && <div className="chat-empty"><span className="feature-icon"><MessageSquareText size={20} aria-hidden="true" /></span>
         <h3>What would you like to understand?</h3><p>Start with a specific term, amount, responsibility, or deadline.</p></div>}
       {messages.map((item) => <article key={item.message_id} className={`chat-message chat-message--${item.role}`}>
         <span className="chat-byline">{item.role === "user" ? "You" : "Legal Lite"}</span>

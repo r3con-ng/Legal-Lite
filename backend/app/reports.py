@@ -17,9 +17,9 @@ from .intelligence import DISCLAIMER
 from .schemas import AnalysisInfo, ClauseInfo, LegalSourceInfo
 
 REPORT_LOCK = threading.Lock()
-GREEN = colors.HexColor("#164f3c")
-INK = colors.HexColor("#222f27")
-MUTED = colors.HexColor("#55665b")
+ACCENT = colors.HexColor("#a9301b")
+INK = colors.HexColor("#161b27")
+MUTED = colors.HexColor("#535967")
 
 
 @lru_cache(maxsize=4)
@@ -46,9 +46,9 @@ def create_pdf(filename: str, analysis: AnalysisInfo, clauses: list[ClauseInfo],
                                 title="Legal Lite — Agreement review", author="Legal Lite")
         body = ParagraphStyle("body", fontName=regular, fontSize=10, leading=16, textColor=INK, spaceAfter=6, shaping=True)
         muted = ParagraphStyle("muted", parent=body, fontSize=9, leading=14, textColor=MUTED)
-        title = ParagraphStyle("title", parent=body, fontName=bold, fontSize=24, leading=30, textColor=GREEN, spaceAfter=10,
+        title = ParagraphStyle("title", parent=body, fontName=bold, fontSize=24, leading=30, textColor=INK, spaceAfter=10,
                                keepWithNext=True)
-        heading = ParagraphStyle("h2", parent=body, fontName=bold, fontSize=14, leading=19, textColor=GREEN, spaceBefore=14,
+        heading = ParagraphStyle("h2", parent=body, fontName=bold, fontSize=14, leading=19, textColor=ACCENT, spaceBefore=14,
                                  keepWithNext=True)
         minor = ParagraphStyle("h3", parent=body, fontName=bold, spaceBefore=7, keepWithNext=True)
         story = []
@@ -110,7 +110,7 @@ def create_pdf(filename: str, analysis: AnalysisInfo, clauses: list[ClauseInfo],
         p(DISCLAIMER, muted)
 
         def page_footer(canvas, _):
-            canvas.setStrokeColor(colors.HexColor("#d9e3d9"))
+            canvas.setStrokeColor(colors.HexColor("#dedee3"))
             canvas.line(48, 37, A4[0] - 48, 37)
             canvas.setFont(regular, 8)
             canvas.setFillColor(MUTED)

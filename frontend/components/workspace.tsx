@@ -2,12 +2,12 @@
 
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight, CircleAlert, ExternalLink,
-  FileSearch, FileText, Languages, LockKeyhole, MessageCircle, RotateCcw, ScanLine, ShieldCheck, Sparkles,
+  FileSearch, FileText, Languages, ListChecks, MessageCircle, RotateCcw, ScanLine, ShieldCheck,
   Trash2, TriangleAlert,
 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
-  api, type Analysis, type Capabilities, categoryLabel, type Citation, type Clause, type DemoFixture, disclaimer,
+  api, type Analysis, type Capabilities, categoryLabel, type Citation, type Clause, type DemoFixture,
   type DocumentInfo, downloadReport, jobErrors, type Language, type LegalSource, message, poll, type Provider, type SourcePage,
 } from "../lib/api";
 import { ChatPanel } from "./chat";
@@ -115,7 +115,7 @@ function AnalysisControls({ caps, busy, onAnalyze, cancel }: { caps: Capabilitie
   const [consent, setConsent] = useState(false);
   function submit(event: FormEvent) { event.preventDefault(); onAnalyze(provider, provider === "cloud" && consent); }
   return <form className="card analysis-controls" onSubmit={submit}>
-    <div className="section-heading"><span className="feature-icon feature-icon--strong"><Sparkles size={20}/></span>
+    <div className="section-heading"><span className="feature-icon"><ScanLine size={20} aria-hidden="true" /></span>
       <div><h2>Ready to analyze</h2><p>Review clauses, reading notes, and attention flags in English and Hindi.</p></div></div>
     {caps.cloud_available && <fieldset disabled={busy}>
       <legend>Processing provider</legend>
@@ -141,6 +141,7 @@ function ReviewBoard({ doc, analysis, clauses, pages, demo, onReanalyze }: { doc
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const reportController = useRef<AbortController | null>(null);
+  const reviewStart = useRef<HTMLDivElement>(null);
   useEffect(() => () => reportController.current?.abort(), []);
 
   useEffect(() => {
@@ -152,6 +153,13 @@ function ReviewBoard({ doc, analysis, clauses, pages, demo, onReanalyze }: { doc
   }, [active, tab]);
 
   function goClause(id: string, pageNumber: number) { setActive(id); setPage(pageNumber); setTab("clauses"); }
+  function showTab(next: Tab) {
+    if (tab === next) return;
+    if (next === "clauses") setActive(null);
+    const start = reviewStart.current;
+    if (start && start.getBoundingClientRect().top < 0) start.scrollIntoView({ block: "start" });
+    setTab(next);
+  }
   function onCitation(citation: Citation) {
     if (citation.clause_id) goClause(citation.clause_id, citation.page_number ?? 1);
     if (citation.source_id) setSource(citation.source_id);
@@ -176,9 +184,9 @@ function ReviewBoard({ doc, analysis, clauses, pages, demo, onReanalyze }: { doc
     { key: "observations", label: "Attention flags", count: observations.length, icon: TriangleAlert },
     { key: "chat", label: "Ask a question", icon: MessageCircle }, { key: "pages", label: "Source pages", icon: FileText }] as const;
   return <>
-    <section className="card review-summary">
-      <div><p className="eyebrow"><Sparkles size={14}/> REVIEW SUMMARY</p><p lang={language}>{analysis.summary?.[language] ?? "No summary in this language."}</p>
-        <div className="chip-row"><span className="tag tag--green"><ShieldCheck size={13} />{demo ? "Prepared sample" : analysis.model_provider === "cloud" ? "Consented cloud analysis" : analysis.model_provider === "local" ? "Local Ollama" : "Offline review"}</span>
+    <section className="card review-summary" aria-labelledby="summary-title">
+      <div><h2 className="eyebrow" id="summary-title"><ListChecks size={16} aria-hidden="true" /> Review summary</h2><p lang={language}>{analysis.summary?.[language] ?? "No summary in this language."}</p>
+        <div className="chip-row"><span className="tag tag--success"><ShieldCheck size={13} />{demo ? "Prepared sample" : analysis.model_provider === "cloud" ? "Consented cloud analysis" : analysis.model_provider === "local" ? "Local Ollama" : "Offline review"}</span>
           {!demo && analysis.used_fallback && <span className="tag" title="Some explanations are not available without a local model.">Fallback used</span>}
           {doc.kind === "docx" && <span className="tag">Logical pages</span>}</div>
         {!demo && analysis.options.inference.provider === "cloud" && analysis.model_provider !== "cloud" && <small>Cloud requested; no usable cloud explanations were returned.</small>}
@@ -191,12 +199,13 @@ function ReviewBoard({ doc, analysis, clauses, pages, demo, onReanalyze }: { doc
       </div>
     </section>
     {exportError && <Notice error>{exportError} <button className="link-button" onClick={() => void exportPdf()}>Retry export</button></Notice>}
+    <div ref={reviewStart} aria-hidden="true" />
     <div className="workspace-toolbar">
       <nav className="view-tabs" aria-label="Review sections">{tabs.map(({ key, label, icon: Icon, ...rest }) => <button key={key} type="button" aria-pressed={tab === key}
-        className={tab === key ? "active" : ""} onClick={() => { if (key === "clauses") setActive(null); setTab(key); }}><Icon size={16} /> {label}{"count" in rest && <span>{rest.count}</span>}</button>)}</nav>
+        className={tab === key ? "active" : ""} onClick={() => showTab(key)}><Icon size={16} /> {label}{"count" in rest && <span>{rest.count}</span>}</button>)}</nav>
       <div className="language-tabs" role="group" aria-label="Explanation language"><Languages size={16} aria-hidden="true" />
         <button type="button" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>English</button>
-        <button type="button" aria-pressed={language === "hi"} onClick={() => setLanguage("hi")} aria-label="Hindi" lang="hi">हिन्दी</button>
+        <button type="button" aria-pressed={language === "hi"} onClick={() => setLanguage("hi")}><span lang="hi">हिन्दी</span> (Hindi)</button>
       </div>
     </div>
     {tab === "clauses" && <section className="clause-list" aria-label="Agreement clauses">
@@ -205,9 +214,9 @@ function ReviewBoard({ doc, analysis, clauses, pages, demo, onReanalyze }: { doc
         const note = clause.explanations[language];
         return <article className={`card clause${clause.clause_id === active ? " clause--active" : ""}`} id={`clause-${clause.clause_id}`}
           key={clause.clause_id} tabIndex={-1} aria-label={clause.title}>
-          <div className="clause-heading"><span className="clause-index">{String(clause.position).padStart(2, "0")}</span>
+          <div className="clause-heading"><span className="clause-marker" aria-hidden="true">§</span>
             <div><h2>{clause.title}</h2><span className="tag">{categoryLabel[clause.category]}</span></div>
-            <button className="citation-chip" type="button" onClick={() => { setPage(clause.page_start); setTab("pages"); }}><FileText size={13} />
+            <button className="citation-chip" type="button" onClick={() => { setPage(clause.page_start); showTab("pages"); }}><FileText size={13} />
               {clause.page_end === clause.page_start ? `Page ${clause.page_start}` : `Pages ${clause.page_start}–${clause.page_end}`}</button>
           </div>
           <div className="clause-columns"><div><h3>Original wording</h3><p className="source-copy">{clause.original_text}</p></div>
@@ -229,7 +238,7 @@ function ReviewBoard({ doc, analysis, clauses, pages, demo, onReanalyze }: { doc
         <blockquote>{item.supporting_excerpt}</blockquote><p className="question-label"><strong>Question to ask:</strong> {item.suggested_question}</p>
         <div className="citation-row"><button type="button" className="citation-chip" onClick={() => goClause(item.clause_id, item.page_number)}><FileText size={14} /> View source clause · p. {item.page_number}</button>
           {item.legal_source_ids.map((id) => <button className="citation-chip" key={id} type="button" onClick={() => setSource(id)}><BookOpen size={14} /> Legal background</button>)}
-          <button className="link-button" type="button" onClick={() => { setSuggested(item.suggested_question); setTab("chat"); }}><MessageCircle size={14} /> Use in chat</button>
+          <button className="link-button" type="button" onClick={() => { setSuggested(item.suggested_question); showTab("chat"); }}><MessageCircle size={14} /> Use in chat</button>
         </div>
       </article>)}
     </section>}
@@ -237,7 +246,6 @@ function ReviewBoard({ doc, analysis, clauses, pages, demo, onReanalyze }: { doc
       onClearSuggestion={() => setSuggested("")} onCitation={onCitation} />}
     {tab === "pages" && <PageViewer doc={doc} pages={pages} page={page} pageChange={setPage} demo={!!demo} />}
     {source && <LegalModal key={source} id={source} demo={demo} close={() => setSource(null)} />}
-    <p className="workspace-disclaimer"><LockKeyhole size={14} />{disclaimer}</p>
   </>;
 }
 

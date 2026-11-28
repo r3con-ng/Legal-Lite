@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Legal Lite — Rental agreement understanding</title>
   <style>
-    :root{--ink:#172e26;--muted:#496359;--green:#15523c;--paper:#f5f3e9;--line:#cbdad1;--warm:#f0c57d}
-    *{box-sizing:border-box} html{scroll-snap-type:y proximity} body{margin:0;color:var(--ink);font:clamp(15px,1.7vw,25px)/1.45 system-ui,sans-serif;background:#102e26}
+    :root{--ink:#161b27;--muted:#535967;--accent:#a9301b;--paper:#f5f4f1;--line:#dedee3;--warm:#ffae90}
+    *{box-sizing:border-box} html{scroll-snap-type:y proximity} body{margin:0;color:var(--ink);font:clamp(15px,1.7vw,25px)/1.45 system-ui,sans-serif;background:#121827}
     .slide{min-height:100svh;padding:5.7vh 6vw 5vh;display:flex;flex-direction:column;justify-content:center;gap:2.4vh;background:var(--paper);scroll-snap-align:start;position:relative;isolation:isolate}
-    .slide:nth-child(odd){background:#eaf2e8} .slide.dark{color:#f6fcf7;background:#113b2d} .split,.trio{display:grid;grid-template-columns:1fr 1fr;gap:2.2vw;align-items:center} .trio{grid-template-columns:repeat(3,1fr);align-items:stretch}
+    .slide:nth-child(odd){background:#eeeff3} .slide.dark{color:#fbf8f3;background:radial-gradient(ellipse at 92% 7%,#603024,#121827 71%)} .split,.trio{display:grid;grid-template-columns:1fr 1fr;gap:2.2vw;align-items:center} .trio{grid-template-columns:repeat(3,1fr);align-items:stretch}
     h1,h2,h3,p,figure,ul,ol{margin:0} h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.045em;line-height:1.03} h1{font-size:clamp(3.8rem,8vw,104px)} h2{font-size:clamp(2.6rem,5vw,70px);max-width:18ch} h3{font-size:1.07em;line-height:1.23;margin-bottom:.45em}
-    p{max-width:57ch} .dark p{color:#d7e8dd} .lead{font-size:1.21em;margin-top:.55em} .kicker,.tag{font-size:.61em;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--green)} .dark .kicker{color:#aaddbe}
-    .note,figcaption{font-size:.66em;color:var(--muted);margin-top:.8em} .dark .note{color:#bcd7ca} .number{position:absolute;right:6vw;top:5vh;font-size:.59em;letter-spacing:.17em;font-weight:700;color:var(--muted)} .dark .number{color:#bcd7ca}
-    .card{padding:1em;background:#fdfdf8;border:1px solid var(--line);border-radius:.65em;align-self:stretch} .dark .card{color:#f6fcf7;background:#1c4c3c;border-color:#4b7464} .accent{color:#aaddbe}
-    .image{display:block;width:100%;max-height:58vh;object-fit:contain;object-position:center;box-shadow:0 14px 28px #092d2530;border:1px solid #c1d4c7;border-radius:.45em} ul,ol{padding-left:1.2em} li+li{margin-top:.4em}
-    .tag{display:inline-block;background:#dbebdf;border:1px solid #bad3c4;padding:.45em .8em;border-radius:.35em;margin-bottom:.8em} .dark .tag{background:#d6eadf;color:#183c30;border:0}
-    .flow{list-style:none;display:grid;gap:.8em;padding:0;grid-template-columns:repeat(4,1fr)} .flow li{margin:0} .flow strong{display:block;margin-bottom:.35em;color:var(--green)} .flow p{font-size:.82em}
-    .metric{font:1.9em/1 Georgia,serif;color:var(--green);display:block;margin-bottom:.25em} .dark .metric{color:var(--warm)} a{color:inherit;text-underline-offset:.2em}
+    p{max-width:57ch} .dark p{color:#e0e1e5} .lead{font-size:1.21em;margin-top:.55em} .kicker,.tag{font:700 .61em/1.5 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)} .dark .kicker{color:var(--warm)}
+    .note,figcaption{font-size:.66em;color:var(--muted);margin-top:.8em} .dark .note{color:#c5c7d0} .number{position:absolute;right:6vw;top:5vh;font:700 .59em/1.4 ui-monospace,monospace;letter-spacing:.12em;color:var(--muted)} .dark .number{color:#c5c7d0}
+    .card{padding:1em;background:#fff;border:1px solid var(--line);border-radius:.65em;align-self:stretch} .dark .card{color:#fbf8f3;background:#202635;border-color:#525365} .accent{color:var(--warm)}
+    .image{display:block;width:100%;max-height:58vh;object-fit:contain;object-position:center;box-shadow:0 14px 28px #11172530;border:1px solid #a6a7b0;border-radius:.45em} ul,ol{padding-left:1.2em} li+li{margin-top:.4em}
+    .tag{display:inline-block;background:#fff0e9;border:1px solid #edc8bc;padding:.45em .8em;border-radius:.35em;margin-bottom:.8em}
+    .flow{list-style:none;display:grid;gap:.8em;padding:0;grid-template-columns:repeat(4,1fr)} .flow li{margin:0} .flow strong{display:block;margin-bottom:.35em;color:var(--accent)} .flow p{font-size:.82em}
+    .metric{font:1.9em/1 Georgia,serif;color:var(--accent);display:block;margin-bottom:.25em} .dark .metric{color:var(--warm)} a{color:inherit;text-underline-offset:.2em}
     @media(max-width:740px){.slide{gap:1.3rem;padding:3rem 1.3rem}.split,.trio{grid-template-columns:1fr;gap:.7rem}.flow{grid-template-columns:repeat(2,1fr)}.number{top:1rem;right:1.3rem}.image{max-height:50vh}}
     @page{size:13.33333in 7.5in;margin:0} @media print{html{scroll-snap-type:none}body{font-size:19px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.slide{height:7.5in;min-height:0;width:13.33333in;padding:.54in .66in;gap:.21in;break-after:page;overflow:hidden}.slide:last-child{break-after:auto}h1{font-size:92px}h2{font-size:58px}.number{top:.42in;right:.66in}.image{max-height:4.3in}.split{gap:.3in}.trio{gap:.2in}}
   </style>
@@ -27,7 +27,7 @@
       <span class="number">01 / 08</span>
       <div class="split">
         <div><p class="kicker">Indian rental agreements</p><h1>Legal Lite<span class="accent">.</span></h1><p class="lead">Understand the wording. See the evidence.</p><p class="note">English and Hindi · Private workspace · Not legal advice</p></div>
-        <figure><img class="image" src="demo/bilingual-clauses.png" alt="Original deposit clause beside a Hindi explanation"><figcaption class="note">Fictional sample, shown in the actual workspace.</figcaption></figure>
+        <figure><img class="image" src="demo/landing.png" alt="Legal Lite project landing page with an annotated rental agreement"><figcaption class="note">Open the workspace or try the fictional sample.</figcaption></figure>
       </div>
     </section>
 

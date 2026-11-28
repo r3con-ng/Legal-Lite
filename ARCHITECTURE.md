@@ -54,7 +54,7 @@ flowchart TB
 
 | Concern | Baseline | Notes |
 |---|---|---|
-| Web UI | Next.js, TypeScript | Responsive document workspace |
+| Web UI | Next.js, TypeScript | Public project site and responsive document workspace |
 | UI styling | Tailwind CSS, CSS, native dialog | Responsive layouts, semantic controls and keyboard focus |
 | API | FastAPI, Pydantic | Typed request/response validation |
 | Database | SQLAlchemy, Alembic, PostgreSQL | Metadata, users, analysis, chat; SQLite for development |
@@ -72,6 +72,7 @@ Keep parser, model, embedding, storage, and report providers behind small interf
 ## 4. Core services
 
 ### 4.1 Frontend
+- Static public showcase at `/`, without API calls. `/workspace` is the document app; its light/dark preference is scoped to that route and separate from the session.
 - Authentication and document list.
 - Drag-and-drop upload with validation feedback and processing status.
 - Document viewer with page navigation.
@@ -80,7 +81,7 @@ Keep parser, model, embedding, storage, and report providers behind small interf
 - Attention panel with evidence excerpt and suggested question.
 - Document-specific chat with navigable citations.
 - Report generation and authorized download.
-- Signed-out sample rendered from a bundled synthetic fixture. The sample can be opened without the API or Ollama; its prepared chat is limited to three questions.
+- Signed-out sample at `/workspace?document=sample`, rendered from a bundled synthetic fixture. It works without the API or Ollama; its prepared chat is limited to three questions. Legacy `/?document=…` links redirect to the workspace.
 
 ### 4.2 API and application layer
 - Authenticate users and enforce resource ownership.

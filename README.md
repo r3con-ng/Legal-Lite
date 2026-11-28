@@ -95,7 +95,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and choose **Try a sample**. The agreement, clause comparisons, attention flags, three prepared chat questions, page previews, and report are bundled with the frontend. Nothing is uploaded for this path. Use Node.js 22 or later.
+Open the [project landing page](http://localhost:3000) and choose **Try a sample**. The agreement, clause comparisons, attention flags, three prepared chat questions, page previews, and report are bundled with the frontend. Nothing is uploaded for this path. Use Node.js 22 or later.
 
 ### Run the private workspace locally
 
@@ -109,7 +109,7 @@ cp .env.example .env     # only if .env does not already exist
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Run the frontend separately as above. The API creates the default SQLite database under `storage/`. Upload [`sample_docs/rental-agreement.pdf`](sample_docs/rental-agreement.pdf), register a private account, and choose **Analyze agreement**. API docs for development are at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+Run the frontend separately as above. The API creates the default SQLite database under `storage/`. Choose **Open workspace** or go to [http://localhost:3000/workspace](http://localhost:3000/workspace). Upload [`sample_docs/rental-agreement.pdf`](sample_docs/rental-agreement.pdf), register a private account, and choose **Analyze agreement**. The sun/moon button remembers your workspace appearance on this browser. API docs for development are at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
 For explanations on agreements other than the prepared sample, start a **private** Ollama instance and pull `qwen2.5:7b-instruct` (or set `OLLAMA_MODEL` to another locally installed instruct model). If Ollama is off or returns unusable output, the workspace still shows the original, deterministic flags, and extractive answers with uncertainty; it does not pretend to simplify or translate arbitrary clauses offline.
 

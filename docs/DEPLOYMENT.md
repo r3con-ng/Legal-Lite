@@ -13,7 +13,7 @@ docker compose ps
 curl --fail http://127.0.0.1:3000/api/v1/capabilities
 ```
 
-The browser uses `http://localhost:3000`; the standard port binds to loopback only. If you change `WEB_PORT`, also change `FRONTEND_ORIGIN` to match, including the port. PostgreSQL (with pgvector) is private. API startup applies Alembic migrations and seeds the legal corpus. The backend container includes Tesseract English/Hindi data, static Noto fonts, and the default report dependencies. Use the prepared sample to verify the flow before using any private document.
+Open `http://localhost:3000` for the project landing page, then choose **Try a sample**. **Open workspace** goes to `/workspace` for private uploads. The standard port binds to loopback only. If you change `WEB_PORT`, also change `FRONTEND_ORIGIN` to match, including the port. PostgreSQL (with pgvector) is private. API startup applies Alembic migrations and seeds the legal corpus. The backend container includes Tesseract English/Hindi data, static Noto fonts, and the default report dependencies. Verify the workflow with the fictional sample before using private documents.
 
 ## Optional: local models and embeddings
 

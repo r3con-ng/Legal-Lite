@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as displayFor } from "node:timers/promises";
@@ -7,37 +7,70 @@ const artifactDir = process.env.DEMO_ARTIFACT_DIR;
 const sample = path.resolve("../sample_docs/rental-agreement.pdf");
 const pauseRecording = (ms = 4200) => process.env.PACE_DEMO ? displayFor(ms) : Promise.resolve();
 
+async function capture(page: Page, name: string, fullPage = false) {
+  if (!artifactDir) return;
+  await mkdir(artifactDir, { recursive: true });
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: path.join(artifactDir, name), caret: "initial", fullPage });
+}
+
+test("public landing explains the project before opening a separate workspace", async ({ page }) => {
+  const requests: string[] = [];
+  await page.route("**/api/v1/**", (route) => { requests.push(route.request().url()); return route.abort(); });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Read between the legal lines." })).toBeVisible();
+  await expect(page.getByLabel("Rental agreement file")).toHaveCount(0);
+  await page.getByRole("navigation", { name: "About Legal Lite" }).getByRole("link", { name: "How it works" }).click();
+  await expect(page).toHaveURL(/\/#how-it-works$/);
+  await expect(page.getByRole("heading", { name: "From file to review." })).toBeInViewport();
+  expect(requests).toEqual([]);
+
+  await page.getByRole("banner").getByRole("link", { name: "Open workspace" }).click();
+  await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page.getByRole("heading", { name: "Review an agreement." })).toBeVisible();
+  await capture(page, "upload.png");
+  await page.getByRole("button", { name: "My documents" }).click();
+  await expect(page).toHaveURL(/\/workspace\?view=documents$/);
+  await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Review an agreement." })).toBeVisible();
+  await page.getByRole("link", { name: "Legal Lite", exact: true }).click();
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  const signIn = page.getByRole("dialog", { name: "Sign in to Legal Lite" });
+  await expect(signIn).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/workspace$/);
+});
+
 test("offline sample shows original text, Hindi, flagged clauses, and prepared answers", async ({ page }) => {
   await page.route("**/api/v1/**", (route) => route.abort());
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Read between the legal lines." })).toBeVisible();
-  if (artifactDir) {
-    await mkdir(artifactDir, { recursive: true });
-    await page.screenshot({ path: path.join(artifactDir, "upload.png") });
-  }
+  await capture(page, "landing.png");
   await pauseRecording();
-  await page.getByRole("button", { name: "Try a sample" }).click();
+  await page.getByRole("link", { name: "Try a sample", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace\?document=sample$/);
   await expect(page.getByText("OFFLINE SAMPLE", { exact: true })).toBeVisible();
   const deposit = page.getByRole("article", { name: "Security deposit", exact: true });
   await expect(deposit.getByText("The tenant pays a refundable deposit of INR 24,000.", { exact: false })).toBeVisible();
   if (process.env.PACE_DEMO) await deposit.scrollIntoViewIfNeeded();
   await pauseRecording(2800);
-  await page.getByRole("button", { name: "Hindi", exact: true }).click();
+  await page.getByRole("button", { name: "हिन्दी (Hindi)", exact: true }).click();
   await expect(deposit.getByText("किरायेदार INR 24,000", { exact: false })).toBeVisible();
   if (artifactDir) {
     await deposit.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: path.join(artifactDir, "bilingual-clauses.png") });
+    await capture(page, "bilingual-clauses.png");
   }
   await pauseRecording();
   await page.getByRole("button", { name: "Attention flags" }).click();
   await expect(page.getByRole("heading", { name: "No clear deposit refund deadline" })).toBeVisible();
-  if (artifactDir) await page.screenshot({ path: path.join(artifactDir, "attention-flags.png") });
+  await capture(page, "attention-flags.png");
   await pauseRecording();
   const noticeFlag = page.getByRole("article").filter({ hasText: "Notice period is not clear" });
   await noticeFlag.getByRole("button", { name: "Legal background" }).click();
   const source = page.getByRole("dialog", { name: "Legal background" });
   await expect(source.getByRole("link", { name: "Archived PDF · p. 38", exact: true })).toHaveAttribute("href", /web\.archive\.org.*#page=38$/);
-  if (artifactDir) await page.screenshot({ path: path.join(artifactDir, "legal-background.png") });
+  await capture(page, "legal-background.png");
   await pauseRecording();
   await source.getByRole("button", { name: "Close" }).click();
   const flag = page.getByRole("article").filter({ hasText: "No clear deposit refund deadline" });
@@ -54,7 +87,7 @@ test("offline sample shows original text, Hindi, flagged clauses, and prepared a
   await page.getByRole("button", { name: "When is my deposit returned?" }).click();
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByRole("log").getByText("The clause does not give a refund deadline", { exact: false })).toBeVisible();
-  if (artifactDir) await page.screenshot({ path: path.join(artifactDir, "grounded-chat.png") });
+  await capture(page, "grounded-chat.png");
   await pauseRecording(5500);
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Export PDF" }).click();
@@ -64,7 +97,7 @@ test("offline sample shows original text, Hindi, flagged clauses, and prepared a
 
 test("private workspace uploads, analyzes, reopens saved chat, downloads, and deletes", async ({ page }) => {
   const email = `rental-${Date.now()}@example.com`;
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.getByLabel("Rental agreement file").setInputFiles(sample);
   const form = page.getByRole("dialog", { name: "Create an account" });
   await form.getByRole("textbox", { name: "Email" }).fill(email);
@@ -96,11 +129,51 @@ test("private workspace uploads, analyzes, reopens saved chat, downloads, and de
 test("mobile view does not overflow and handles invalid files", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Read between the legal lines." })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await capture(page, "mobile-landing.png");
+  await page.getByRole("banner").getByRole("link", { name: "Open workspace" }).click();
   await expect(page.getByRole("button", { name: "Choose file" })).toBeVisible();
-  if (artifactDir) await page.screenshot({ path: path.join(artifactDir, "mobile.png"), fullPage: true });
+  await capture(page, "mobile.png", true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByLabel("Rental agreement file").setInputFiles({ name: "not-an-agreement.txt", mimeType: "text/plain", buffer: Buffer.from("synthetic") });
   await expect(page.getByRole("region", { name: "Upload your agreement" }).getByRole("alert")).toContainText("Choose a PDF");
   await page.getByRole("button", { name: "Try a sample" }).click();
   await expect(page.getByRole("article", { name: "Security deposit", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("workspace theme changes the review and stays selected across pages and reloads", async ({ page }) => {
+  await page.route("**/api/v1/**", (route) => route.abort());
+  await page.goto("/?document=sample"); // Preserve old shared sample links.
+  await expect(page).toHaveURL(/\/workspace\?document=sample$/);
+  const mode = page.getByRole("button", { name: "Dark mode" });
+  const clause = page.getByRole("article", { name: "Security deposit", exact: true });
+  await expect(mode).toHaveAttribute("aria-pressed", "false");
+  await expect(clause).toBeVisible();
+  const light = await clause.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await mode.click();
+  await expect(mode).toHaveAttribute("aria-pressed", "true");
+  await expect(clause).not.toHaveCSS("background-color", light);
+  await page.getByRole("button", { name: "हिन्दी (Hindi)", exact: true }).click();
+  await expect(clause.getByText("किरायेदार INR 24,000", { exact: false })).toBeVisible();
+  await capture(page, "dark-review.png");
+  await page.getByRole("button", { name: "Back to upload" }).click();
+  await expect(mode).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(mode).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Sign in to Legal Lite" });
+  await expect(dialog).toHaveCSS("color-scheme", "dark");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("link", { name: "Legal Lite", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Read between the legal lines." })).toBeVisible();
+  await expect(mode).toHaveCount(0);
+  await page.getByRole("link", { name: "Try a sample", exact: true }).click();
+  await expect(mode).toHaveAttribute("aria-pressed", "true");
+  await mode.click();
+  await page.reload();
+  await expect(mode).toHaveAttribute("aria-pressed", "false");
+  await expect(clause).toHaveCSS("background-color", light);
 });
