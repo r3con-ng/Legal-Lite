@@ -1,5 +1,5 @@
 # Backend
 
-FastAPI application for private PDF/DOCX extraction, clause review, legal-source retrieval, document chat, and PDF reports. Start it from the project root using the [local setup](../README.md#run-the-private-workspace-locally), or use [Compose](../docs/DEPLOYMENT.md).
+The FastAPI service handles private PDF and DOCX extraction, clause review, legal-source retrieval, document chat, and PDF reports. The [project setup guide](../README.md#run-the-private-workspace) covers local development; [Docker Compose](../docs/DEPLOYMENT.md#local-compose) is also supported.
 
-See the [API contract](../API_SPECIFICATION.md) for routes and [architecture](../ARCHITECTURE.md) for jobs and storage. Keep uploads and reports outside public paths. Run one API worker unless you replace the in-process job coordination. [Tests and model evaluation](../docs/EVALUATION.md) use only synthetic agreements.
+The [API specification](../API_SPECIFICATION.md) documents routes and schemas. The [architecture guide](../ARCHITECTURE.md) describes background jobs and storage. Uploads and reports are stored outside public paths. The current in-process job coordination supports one API worker. [Tests and model evaluation](../docs/EVALUATION.md) use synthetic agreements.

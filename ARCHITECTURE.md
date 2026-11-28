@@ -20,7 +20,7 @@
 - Certifying legality, validity, enforceability, or compliance.
 - Replacing a lawyer, registrar, tax professional, or government portal.
 - Supporting every Indian language or every document type.
-- Fine-tuning a foundation model during the hackathon.
+- Fine-tuning a foundation model in the current MVP.
 - Comparing versions, determining state-specific applicability, or guaranteeing analysis of arbitrary layouts and scans.
 
 ## 2. High-level architecture
@@ -67,7 +67,7 @@ flowchart TB
 | PDF report | ReportLab with HarfBuzz and Noto Sans | Private, expiring bilingual report |
 | Runtime | Docker Compose; Caddy for HTTPS | Single API process and named volumes |
 
-Keep parser, model, embedding, storage, and report providers behind small interfaces so the team can replace implementations without changing API contracts.
+Parser, model, embedding, storage, and report providers use small interfaces so implementations can be replaced without changing API contracts.
 
 ## 4. Core services
 
@@ -99,7 +99,7 @@ Upload extraction, analysis and report generation are in-process FastAPI backgro
 4. Detect pages with insufficient native text.
 5. Apply OCR only where needed; retain native and OCR data separately and expose OCR provenance and confidence.
 6. Persist page text, extraction method, quality and page number.
-7. Segment clauses while preserving exact extraction spans, Unicode offsets, and 1-based page references. Document layout and OCR can affect the stored text; do not substitute it for the original agreement.
+7. Segment clauses while preserving exact extraction spans, Unicode offsets, and 1-based page references. Document layout and OCR can affect the stored text, so the extracted text is shown alongside rather than in place of the original agreement.
 
 ### 4.4 Analysis orchestrator
 - Classify clauses into a controlled taxonomy.
@@ -180,7 +180,7 @@ Only five provisions of the central Transfer of Property Act, 1882 are included.
 6. Validate that returned citations refer to retrieved IDs with a verbatim quote. Model and deterministic citations refer to a page or a curated legal overview, not to an arbitrary URL or a legal conclusion.
 7. If evidence is insufficient, say so rather than inventing an answer.
 
-Do not fine-tune for the hackathon MVP. Start with retrieval, constrained prompts, structured validation and a small reviewed evaluation set.
+The MVP uses retrieval, constrained prompts, structured validation, and a small reviewed evaluation set instead of fine-tuning.
 
 ## 8. Data model
 

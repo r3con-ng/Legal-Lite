@@ -3,7 +3,7 @@
 The built-in corpus contains **five background overviews** of the Transfer of Property Act, 1882 (Act 4 of 1882, Chapter V), published by India Code, Government of India. Entries are tagged `IN` / `rental_agreement`, and are **not statutory quotations or decisions about a specific tenancy**.
 
 - Canonical [India Code act record](https://www.indiacode.nic.in/handle/123456789/2338) and [official PDF](https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf).
-- During implementation, the live host returned `403` or timed out here. The overviews and page ranges were checked against the [11 February 2026 archive of the official India Code PDF](https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf). The captured PDF was 46 pages, SHA-256 `5223fdf06a0aa3ed14ca62cb2b6b923d42e14a159d7f2c8b8f96cbe1800a7a3a`. The archive is a fallback, not a promise that the snapshot is the latest law. The capture date is not an effective date.
+- The overviews and page ranges were verified against the [11 February 2026 archive of the official India Code PDF](https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf), because the live host was unavailable during verification. The archived PDF contains 46 pages and has SHA-256 `5223fdf06a0aa3ed14ca62cb2b6b923d42e14a159d7f2c8b8f96cbe1800a7a3a`. The archive is a fallback reference, not confirmation that the snapshot reflects the latest law. Its capture date is not an effective date.
 
 | Stable ID | PDF pages | Verified scope of the overview |
 |---|---:|---|

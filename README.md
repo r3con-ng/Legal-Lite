@@ -2,92 +2,26 @@
 
 **Understand legal documents without needing legal language expertise.**
 
-Legal Lite is a privacy-aware AI assistant that helps people understand Indian legal documents—starting with rental agreements—through plain-language explanations, Hindi translations, evidence-linked attention flags, and document-grounded Q&A.
+Legal Lite is a privacy-aware document assistant for Indian rental agreements. It presents clauses in plain English and Hindi, highlights passages that may need attention, and answers questions with references to the uploaded document and a small, curated legal-source collection.
 
-> **Important:** Legal Lite provides legal information and document understanding, not legal advice. Its attention flags are prompts for review, not findings of illegality, enforceability, or legal validity. Consult a qualified lawyer for decisions.
+> Legal Lite provides document understanding and general legal information, not legal advice. Attention flags are review prompts; they are not findings about legality, enforceability, or validity. Consult a qualified lawyer before making legal decisions.
 
-## Problem
+## Features
 
-Contracts and government/legal documents often contain dense language, unfamiliar terms, and obligations that are difficult for everyday users to interpret. Users may overlook unclear conditions, missing details, or commercially unfavorable wording.
+- PDF and DOCX upload with file validation and private storage
+- Page-aware text extraction, with OCR for supported scanned pages
+- Clause classification and English/Hindi explanations
+- Evidence-linked attention flags for ambiguity and other review concerns
+- Document-grounded questions with page and legal-source references
+- Private PDF reports
+- Local inference by default, with an optional cloud route requiring explicit consent
+- An offline sample that works without an account, API, or model
 
-## Proposed solution
+The current scope is Indian rental agreements. The included legal corpus covers a limited set of provisions from the Transfer of Property Act, 1882. It does not determine which laws apply to a particular tenancy or replace professional legal review. See [legal sources and scope](docs/SOURCES.md) and [evaluation limits](docs/EVALUATION.md).
 
-1. Upload a PDF or DOCX agreement.
-2. Extract text while retaining page-level provenance.
-3. Segment the document into clauses.
-4. Explain clauses in plain English and Hindi.
-5. Highlight potential ambiguity or commercial/legal concerns with the exact supporting clause.
-6. Ask questions grounded in the uploaded document and curated legal sources.
-7. Export a shareable PDF report.
+## Try the sample
 
-## Initial scope
-
-The hackathon MVP focuses on **Indian rental agreements**. The architecture is designed to extend later to other contracts and selected GST-related documents, but those are not MVP promises.
-
-### MVP features
-
-- PDF/DOCX upload with validation and private storage
-- Page-aware text extraction and OCR fallback
-- Clause segmentation and classification
-- English/Hindi plain-language explanations
-- Evidence-linked attention observations
-- Document-specific Q&A with source references
-- PDF report generation
-- Local inference by default; cloud inference only after explicit consent
-- A signed-out, offline sample with prepared answers and a bilingual report
-
-## Architecture at a glance
-
-```mermaid
-flowchart LR
-  U[User] --> FE[Next.js UI]
-  FE --> API[FastAPI]
-  API --> DP[Document pipeline]
-  DP --> DB[(PostgreSQL + pgvector)]
-  API --> AI[Model router]
-  AI --> LOCAL[Local Ollama model]
-  AI --> CLOUD[Optional cloud model]
-  API --> RAG[Legal-source retrieval]
-  RAG --> DB
-  API --> REPORT[PDF report]
-```
-
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the detailed design and [API_SPECIFICATION.md](API_SPECIFICATION.md) for endpoint contracts.
-
-## Technology stack
-
-| Layer | Technology |
-|---|---|
-| Frontend | Next.js, TypeScript, Tailwind CSS, native dialog controls |
-| Backend | Python, FastAPI, Pydantic |
-| Database | SQLAlchemy, Alembic, PostgreSQL/pgvector; SQLite for development |
-| PDF parsing | PyMuPDF |
-| DOCX parsing | python-docx |
-| OCR fallback | Tesseract (English and Hindi); optional PaddleOCR adapter |
-| Local model runtime | Ollama with a configurable Qwen instruct model |
-| Embeddings | BGE-M3 (1,024 dimensions); keyword fallback |
-| Reports | ReportLab |
-| Development | Docker Compose, GitHub |
-
-## Repository layout
-
-```text
-Legal-Lite-/
-├── frontend/                 # Next.js application
-├── backend/                  # FastAPI application
-├── docs/                     # Product and engineering documentation
-├── infra/                    # Docker and deployment configuration
-├── tests/                    # Integration and evaluation tests
-├── sample_docs/              # Synthetic demo documents only
-├── ARCHITECTURE.md
-├── API_SPECIFICATION.md
-├── DEVELOPMENT_TASKS.md
-└── README.md
-```
-
-## Getting started
-
-### Try the sample without an API or model
+The public landing page and prepared sample run without the API or a model. Use Node.js 22 or later:
 
 ```bash
 cd frontend
@@ -95,71 +29,74 @@ npm ci
 npm run dev
 ```
 
-Open the [project landing page](http://localhost:3000) and choose **Try a sample**. The agreement, clause comparisons, attention flags, three prepared chat questions, page previews, and report are bundled with the frontend. Nothing is uploaded for this path. Use Node.js 22 or later.
+Open [http://localhost:3000](http://localhost:3000) and choose **Try a sample**. The sample contains fictional data and prepared answers; nothing is uploaded.
 
-### Run the private workspace locally
+## Run the private workspace
 
-Use Python 3.12, Node.js 22+, and static Noto Sans / Noto Sans Devanagari fonts. For scanned pages, install Tesseract with `eng` and `hin` language data. In the repository root:
+For local API-backed uploads, use Python 3.12 and Node.js 22 or later. Tesseract with English and Hindi language data enables OCR for scanned documents. From the project root:
 
 ```bash
 python3.12 -m venv .venv
-. .venv/bin/activate
+source .venv/bin/activate
 python -m pip install -r backend/requirements.txt
-cp .env.example .env     # only if .env does not already exist
+test -f .env || cp .env.example .env
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Run the frontend separately as above. The API creates the default SQLite database under `storage/`. Choose **Open workspace** or go to [http://localhost:3000/workspace](http://localhost:3000/workspace). Upload [`sample_docs/rental-agreement.pdf`](sample_docs/rental-agreement.pdf), register a private account, and choose **Analyze agreement**. The sun/moon button remembers your workspace appearance on this browser. API docs for development are at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+In a second terminal, start the frontend:
 
-For explanations on agreements other than the prepared sample, start a **private** Ollama instance and pull `qwen2.5:7b-instruct` (or set `OLLAMA_MODEL` to another locally installed instruct model). If Ollama is off or returns unusable output, the workspace still shows the original, deterministic flags, and extractive answers with uncertainty; it does not pretend to simplify or translate arbitrary clauses offline.
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-### Run with PostgreSQL and pgvector
+Open [http://localhost:3000/workspace](http://localhost:3000/workspace), register a private account, and upload [`sample_docs/rental-agreement.pdf`](sample_docs/rental-agreement.pdf). The API uses SQLite by default and creates its database and private files under `storage/`. Development API documentation is available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+
+Local model explanations require a private Ollama instance and an installed instruct model. The default is `qwen2.5:7b-instruct`; configure `OLLAMA_MODEL` to match the model available locally. Without a usable model, the app retains the source text and deterministic review flags and marks unsupported explanations as unavailable or uncertain.
+
+## Run with Docker Compose
+
+With Docker Engine and Docker Compose installed, run from the project root:
 
 ```bash
 docker compose up --build -d
 ```
 
-Open [http://localhost:3000](http://localhost:3000). To enable local models and embeddings, or deploy behind HTTPS, see the [deployment guide](docs/DEPLOYMENT.md). The Compose setup keeps PostgreSQL, the API, and Ollama off host ports. It is not a published demo URL.
+The web app is available at [http://localhost:3000](http://localhost:3000). Compose runs PostgreSQL with pgvector and keeps the database, API, and optional Ollama service off host ports. The Ollama service is available through the `models` profile. See the [deployment guide](docs/DEPLOYMENT.md) for configuration and HTTPS deployment.
 
-### Verify
+## Technology
 
-```bash
-python -m pip install -r backend/requirements-dev.txt
-python -m pytest
-python -m ruff check backend tests sample_docs
-```
+| Component | Technology |
+|---|---|
+| Web application | Next.js, TypeScript, React |
+| API | Python, FastAPI, Pydantic |
+| Persistence | SQLAlchemy, Alembic, PostgreSQL/pgvector; SQLite for local development |
+| PDF and DOCX processing | PyMuPDF, python-docx, optional Tesseract OCR |
+| Local inference | Ollama with a configurable instruction model |
+| Reports | ReportLab with Noto fonts and HarfBuzz support |
+| Deployment | Docker Compose; optional Caddy HTTPS proxy |
 
-Run `npm run lint`, `npm run check`, and `npm run build` from `frontend/`. For browser and optional live-provider tests, reproducible fixtures, source verification, and evaluation results, see [docs](docs/README.md).
+## Project documentation
 
-## Privacy and security principles
+- [System architecture](ARCHITECTURE.md)
+- [API specification](API_SPECIFICATION.md)
+- [Development roadmap](DEVELOPMENT_TASKS.md)
+- [Deployment and operations](docs/DEPLOYMENT.md)
+- [Demo walkthrough and presentation](docs/DEMO.md)
+- [Testing and evaluation](docs/EVALUATION.md)
+- [Legal-source register](docs/SOURCES.md)
 
-- Local model inference is the default.
-- No cloud requests occur without consent for the specific analysis. Even then, only allowlisted terms are sent, not originals, amounts, IDs, or chat history. The surrounding terms may still reveal context.
-- Never silently fall back from local to cloud inference.
-- Keep uploaded documents private and enforce ownership on every document, analysis, chat, and report route.
-- Do not log document contents, secrets, or personal data.
-- Use synthetic agreements in demos and committed fixtures.
-- Validate file type, signature, size, and page count.
+## Privacy and responsible use
 
-## Legal-source policy
+Uploaded documents, extracted text, chats, and reports are private to their account. Local inference is the default. Cloud explanations are disabled unless enabled by the operator and explicitly selected for an analysis; the cloud route sends only allowlisted terms, which can still reveal context. Chat and standalone translation do not use the cloud route.
 
-The corpus covers only a few central lease provisions. Its entries are overviews, not statutory quotations or determinations of applicable law. See [source verification and scope](docs/SOURCES.md).
-
-## Team roles
-
-- **Frontend lead:** upload flow, analysis workspace, risk panel, chat and report UI.
-- **Backend lead:** FastAPI, persistence, authorization, upload and report APIs.
-- **AI/ML lead:** model routing, prompts, embeddings, RAG and evaluation.
-- **Document intelligence/integration lead:** parsing, OCR, legal-source ingestion, Docker and integration.
-
-## Hackathon demo path
-
-See the [demo walkthrough, screenshots, recording and presentation](docs/DEMO.md).
+Use synthetic documents for demos and tests. Do not include real agreements, personal information, credentials, or model weights in the repository. See the [architecture](ARCHITECTURE.md) and [deployment guide](docs/DEPLOYMENT.md) for details.
 
 ## Contributing
 
-Keep pull requests focused, document API changes, add tests for new behavior, and never commit secrets or real private agreements. See [DEVELOPMENT_TASKS.md](DEVELOPMENT_TASKS.md).
+Contributions should include focused changes, relevant tests, and documentation updates when behavior or API contracts change. The [development roadmap](DEVELOPMENT_TASKS.md) describes current scope and areas for further evaluation.
 
 ## License
 
-A license has not yet been selected. Until one is added, do not assume this repository grants permission to reuse or redistribute its contents.
+This repository does not currently include a license. No reuse or redistribution rights are granted by the repository unless a license is added.

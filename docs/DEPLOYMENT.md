@@ -1,6 +1,6 @@
 # Run and deploy Legal Lite
 
-This MVP is configured for one API process and a persistent database and private filesystem. Both Compose configurations and the Caddyfile passed validation. A native loopback test with Caddy's internal CA verified the HTTP redirect, HTTPS routing, secure cookies, an authenticated synthetic upload, and cross-account denial. It did not exercise containers or public certificate issuance. Docker daemon access was unavailable here; publishing still needs an approved host, domain, and deployment access.
+This guide covers local development and single-host HTTPS deployment. The supported deployment topology uses one API process with a persistent database and private filesystem because background work and capacity limits are coordinated in process. Production deployments also require a configured domain, HTTPS, protected credentials, and persistent storage.
 
 ## Local Compose
 
