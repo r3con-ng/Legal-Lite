@@ -1,5 +1,5 @@
 # Frontend
 
-Next.js + TypeScript application. Planned screens: authentication, document library, upload flow, document/page viewer, clause analysis workspace, attention panel, grounded chat and report download.
+Next.js workspace for authenticated uploads, clause and page review, evidence-linked flags, chat, and report download. Run `npm ci` and `npm run dev`, then open `http://localhost:3000`. **Try a sample** uses bundled fictional data without the API. For private uploads, [start the API](../README.md#run-the-private-workspace-locally) and set `BACKEND_URL` before starting or building Next.js if the API is not on `http://127.0.0.1:8000`.
 
-Start implementation with LL-010 and LL-026 in the root [development backlog](../DEVELOPMENT_TASKS.md). Use mock API fixtures until backend endpoints are ready. Keep API calls in a typed client layer and never store uploaded documents in public static assets.
+Same-origin calls are typed in [`lib/api.ts`](lib/api.ts). Only fictional samples belong in [`public/demo/`](public/demo/); private assets are served by authenticated API routes. Run `npm run lint`, `npm run check`, and `npm run build`. See the [browser tests](../docs/EVALUATION.md) and [demo recording instructions](../docs/DEMO.md).

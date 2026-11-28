@@ -1,0 +1,87 @@
+[
+  {
+    "id": "in-tpa-1882-s105",
+    "title": "The Transfer of Property Act, 1882",
+    "publisher": "India Code · Government of India",
+    "url": "https://www.indiacode.nic.in/handle/123456789/2338",
+    "jurisdiction": "IN",
+    "document_type": "rental_agreement",
+    "provision": "Section 105",
+    "version_metadata": {
+      "act_number": "4 of 1882",
+      "pdf_pages": "37",
+      "snapshot_date": "2026-02-11",
+      "archive_url": "https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=37"
+    },
+    "overview": "Section 105 defines a lease of immovable property as a transfer of the right to enjoy the property on agreed terms and identifies the lessor, lessee, premium, and rent. It is background for lease terminology, not a rule that sets the rent for this agreement.",
+    "keywords": ["define lease", "meaning rent premium", "rent consideration", "transfer of right", "किराया प्रीमियम परिभाषा"]
+  },
+  {
+    "id": "in-tpa-1882-s106",
+    "title": "The Transfer of Property Act, 1882",
+    "publisher": "India Code · Government of India",
+    "url": "https://www.indiacode.nic.in/handle/123456789/2338",
+    "jurisdiction": "IN",
+    "document_type": "rental_agreement",
+    "provision": "Section 106",
+    "version_metadata": {
+      "act_number": "4 of 1882",
+      "pdf_pages": "38",
+      "snapshot_date": "2026-02-11",
+      "archive_url": "https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=38"
+    },
+    "overview": "Section 106 describes default lease duration and termination notice rules in the absence of a contract, local law, or usage to the contrary. It distinguishes leases for agricultural or manufacturing purposes from other leases and addresses notice requirements. It should not be used to infer which notice period applies to a particular agreement.",
+    "keywords": ["notice notice period reasonable written notice", "how many days notice", "quit notification", "service of notice", "default duration", "नोटिस सूचना अवधि दिन"]
+  },
+  {
+    "id": "in-tpa-1882-s107",
+    "title": "The Transfer of Property Act, 1882",
+    "publisher": "India Code · Government of India",
+    "url": "https://www.indiacode.nic.in/handle/123456789/2338",
+    "jurisdiction": "IN",
+    "document_type": "rental_agreement",
+    "provision": "Section 107",
+    "version_metadata": {
+      "act_number": "4 of 1882",
+      "pdf_pages": "38",
+      "snapshot_date": "2026-02-11",
+      "archive_url": "https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=38"
+    },
+    "overview": "Section 107 addresses how leases are made. It describes when a registered instrument is required, including leases from year to year, for a term exceeding one year, or reserving yearly rent. Other registration requirements or local rules may also matter.",
+    "keywords": ["registration registered instrument", "register document", "one year yearly rent", "पंजीकरण रजिस्ट्रेशन"]
+  },
+  {
+    "id": "in-tpa-1882-s108",
+    "title": "The Transfer of Property Act, 1882",
+    "publisher": "India Code · Government of India",
+    "url": "https://www.indiacode.nic.in/handle/123456789/2338",
+    "jurisdiction": "IN",
+    "document_type": "rental_agreement",
+    "provision": "Section 108",
+    "version_metadata": {
+      "act_number": "4 of 1882",
+      "pdf_pages": "38–40",
+      "snapshot_date": "2026-02-11",
+      "archive_url": "https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=38"
+    },
+    "overview": "Section 108 sets out certain default rights and liabilities of a lessor and lessee, absent a contract or local usage to the contrary. Among other topics it addresses repairs that the lessor is already bound to make, care of property, and possession at the end of the lease.",
+    "keywords": ["repair maintenance damage upkeep liabilities", "lessor duty structural repair", "care of premises possession", "रखरखाव मरम्मत नुकसान"]
+  },
+  {
+    "id": "in-tpa-1882-s111",
+    "title": "The Transfer of Property Act, 1882",
+    "publisher": "India Code · Government of India",
+    "url": "https://www.indiacode.nic.in/handle/123456789/2338",
+    "jurisdiction": "IN",
+    "document_type": "rental_agreement",
+    "provision": "Section 111",
+    "version_metadata": {
+      "act_number": "4 of 1882",
+      "pdf_pages": "40–41",
+      "snapshot_date": "2026-02-11",
+      "archive_url": "https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=40"
+    },
+    "overview": "Section 111 lists ways a lease may determine, meaning end. It covers events such as expiry of the agreed term, surrender, forfeiture under specified conditions, and expiry of a notice to determine the lease. It is not a finding that early termination is allowed under a specific agreement.",
+    "keywords": ["terminate tenancy", "end lease expiry surrender forfeiture", "cancellation vacate early", "किरायेदारी समाप्ति समाप्त खाली"]
+  }
+]

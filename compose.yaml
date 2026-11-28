@@ -1,0 +1,86 @@
+name: legal-lite
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: legal_lite
+      POSTGRES_USER: legal_lite
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-development-only}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legal_lite -d legal_lite"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql+psycopg://legal_lite:${POSTGRES_PASSWORD:-local-development-only}@db:5432/legal_lite}
+      UPLOAD_DIR: /app/storage/uploads
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20}
+      MAX_DOCUMENT_PAGES: ${MAX_DOCUMENT_PAGES:-100}
+      SESSION_HOURS: ${SESSION_HOURS:-24}
+      REPORT_HOURS: ${REPORT_HOURS:-24}
+      OCR_PROVIDER: ${OCR_PROVIDER:-auto}
+      TESSERACT_LANGUAGES: ${TESSERACT_LANGUAGES:-eng+hin}
+      OLLAMA_ENABLED: ${OLLAMA_ENABLED:-true}
+      OLLAMA_BASE_URL: ${COMPOSE_OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b-instruct}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-bge-m3}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-35}
+      MODEL_BUDGET_SECONDS: ${MODEL_BUDGET_SECONDS:-200}
+      CLOUD_INFERENCE_ENABLED: ${CLOUD_INFERENCE_ENABLED:-false}
+      CLOUD_PROVIDER_API_KEY: ${CLOUD_PROVIDER_API_KEY:-}
+      CLOUD_MODEL: ${CLOUD_MODEL:-gpt-4.1-mini}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - private-data:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 8s
+      timeout: 5s
+      retries: 12
+    init: true
+
+  frontend:
+    build:
+      context: frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    init: true
+
+  ollama:
+    profiles: ["models"]
+    image: ollama/ollama:0.32.1
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+    volumes:
+      - model-data:/root/.ollama
+    # Private service: intentionally no host port mapping.
+
+volumes:
+  db-data:
+  private-data:
+  model-data:

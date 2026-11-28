@@ -1,0 +1,71 @@
+{
+  "name": "Sample Rental Agreement",
+  "intro": "Synthetic agreement for demonstration only. No real people, properties or signatures are represented.",
+  "clauses": [
+    {
+      "page": 1, "heading": "Term and premises", "category": "other",
+      "text": "The Example Landlord lets the Example Tenant occupy Demo Unit A for eleven months, from 1 January 2026 to 30 November 2026.",
+      "en": "The Example Tenant can occupy Demo Unit A for eleven months, from 1 January 2026 through 30 November 2026.",
+      "hi": "Example Tenant, Demo Unit A में 1 जनवरी 2026 से 30 नवंबर 2026 तक, कुल ग्यारह महीने, रह सकता है।"
+    },
+    {
+      "page": 1, "heading": "Monthly rent", "category": "rent",
+      "text": "The tenant must pay INR 12,000 in rent by the fifth day of each month. Water and electricity charges are not included.",
+      "en": "The tenant must pay INR 12,000 by the fifth day of every month. Water and electricity cost extra.",
+      "hi": "किरायेदार को हर महीने की पाँच तारीख तक INR 12,000 किराया देना है। पानी और बिजली का खर्च इसमें शामिल नहीं है।"
+    },
+    {
+      "page": 1, "heading": "Security deposit", "category": "deposit",
+      "text": "The tenant pays a refundable security deposit of INR 24,000. The landlord will refund the balance after handover, minus unpaid rent and documented damage.",
+      "en": "The tenant pays a refundable deposit of INR 24,000. After handover, the landlord returns what is left after subtracting unpaid rent and documented damage. The clause does not give a refund deadline.",
+      "hi": "किरायेदार INR 24,000 की सुरक्षा राशि जमा करता है, जो वापस की जानी है। घर सौंपने के बाद मकान मालिक बकाया किराया और दर्ज नुकसान की रकम घटाकर बाकी राशि लौटाएगा। धारा में लौटाने की कोई समय-सीमा नहीं दी गई है।"
+    },
+    {
+      "page": 1, "heading": "Late payment penalty", "category": "penalty",
+      "text": "If rent is late, the landlord may charge a reasonable late payment penalty. The tenant will be informed of the charge.",
+      "en": "If rent is late, the landlord may charge a reasonable penalty. The tenant will be told about the charge. The clause does not specify the amount or calculation.",
+      "hi": "किराया देर से देने पर मकान मालिक उचित जुर्माना लगा सकता है। किरायेदार को लगाए गए जुर्माने की जानकारी दी जाएगी। धारा में जुर्माने की रकम या गणना का तरीका नहीं दिया गया है।"
+    },
+    {
+      "page": 2, "heading": "Maintenance and repairs", "category": "maintenance",
+      "text": "Routine maintenance and major repairs will be arranged as needed. The landlord and tenant will discuss the work from time to time.",
+      "en": "Routine maintenance and major repairs will be arranged when needed, and both sides will discuss the work from time to time. The clause does not say who arranges it or pays for it.",
+      "hi": "ज़रूरत पड़ने पर सामान्य रखरखाव और बड़ी मरम्मत का इंतज़ाम किया जाएगा। मकान मालिक और किरायेदार काम पर समय-समय पर बात करेंगे। धारा यह नहीं बताती कि काम कौन करवाएगा या उसका खर्च कौन देगा।"
+    },
+    {
+      "page": 2, "heading": "Termination", "category": "termination",
+      "text": "Either party may terminate the tenancy before the end of the term by giving the other party reasonable written notice.",
+      "en": "Either side may end the tenancy early by giving the other side reasonable written notice. This clause does not say how far in advance notice must be given.",
+      "hi": "कोई भी पक्ष दूसरे पक्ष को उचित लिखित सूचना देकर किरायेदारी समय से पहले समाप्त कर सकता है। धारा में सूचना कितने दिन पहले देनी है, यह नहीं बताया गया है।"
+    },
+    {
+      "page": 2, "heading": "Written notice", "category": "notice",
+      "text": "Written notice shall be given to the other party by hand delivery, with a dated acknowledgement of receipt.",
+      "en": "Deliver written notice by hand to the other party and get a dated acknowledgement that they received it.",
+      "hi": "दूसरे पक्ष को लिखित सूचना हाथों-हाथ दें और उसके मिलने की तारीख वाली पावती लें।"
+    },
+    {
+      "page": 2, "heading": "Renewal", "category": "renewal",
+      "text": "The tenancy automatically renews unless a party opts out. The parties will discuss any change to rent when the term ends.",
+      "en": "The tenancy renews automatically unless one side opts out. Both sides will discuss any change to the rent when the term ends. This clause does not say when or how to opt out.",
+      "hi": "अगर कोई पक्ष मना नहीं करता तो किरायेदारी अपने आप बढ़ जाती है। अवधि खत्म होने पर दोनों पक्ष किराए में किसी भी बदलाव पर बात करेंगे। इस धारा में यह नहीं बताया गया है कि नवीनीकरण रोकने के लिए कब या कैसे मना करें।"
+    },
+    {
+      "page": 3, "heading": "Liability", "category": "liability",
+      "text": "The tenant is liable for all losses, costs and claims connected to use of the premises, regardless of cause.",
+      "en": "The clause assigns the tenant responsibility for all losses, costs and claims tied to use of the premises, no matter what caused them.",
+      "hi": "परिसर के इस्तेमाल से जुड़े सभी नुकसान, खर्च और दावों की ज़िम्मेदारी इस धारा में किरायेदार पर डाली गई है, चाहे उनका कारण कुछ भी हो।"
+    },
+    {
+      "page": 3, "heading": "Dispute resolution", "category": "dispute_resolution",
+      "text": "If a dispute arises, both parties will first try to resolve it through a discussion before considering mediation.",
+      "en": "If there is a dispute, both sides will try to settle it by talking first. They may consider mediation after that.",
+      "hi": "विवाद होने पर दोनों पक्ष पहले बातचीत से उसे सुलझाने की कोशिश करेंगे। उसके बाद वे मध्यस्थता पर विचार कर सकते हैं।"
+    }
+  ],
+  "questions": [
+    { "topic": "deposit", "clause": 3, "en": "When is my deposit returned?", "hi": "मेरी जमा राशि कब वापस होगी?" },
+    { "topic": "maintenance", "clause": 5, "en": "Who pays for repairs?", "hi": "मरम्मत का खर्च कौन देगा?" },
+    { "topic": "notice", "clause": 6, "en": "What notice is needed to end the tenancy?", "hi": "किरायेदारी समाप्त करने के लिए कितना नोटिस चाहिए?" }
+  ]
+}

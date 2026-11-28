@@ -1,5 +1,5 @@
 # Backend
 
-FastAPI application. Planned modules: auth, documents, extraction, clauses, analysis, observations, legal sources, chat, reports and model routing.
+FastAPI application for private PDF/DOCX extraction, clause review, legal-source retrieval, document chat, and PDF reports. Start it from the project root using the [local setup](../README.md#run-the-private-workspace-locally), or use [Compose](../docs/DEPLOYMENT.md).
 
-Start with LL-002, LL-011, LL-012 and LL-015 in the root [development backlog](../DEVELOPMENT_TASKS.md). Enforce resource ownership in service dependencies; keep files private and model providers behind adapters.
+See the [API contract](../API_SPECIFICATION.md) for routes and [architecture](../ARCHITECTURE.md) for jobs and storage. Keep uploads and reports outside public paths. Run one API worker unless you replace the in-process job coordination. [Tests and model evaluation](../docs/EVALUATION.md) use only synthetic agreements.

@@ -1,0 +1,20 @@
+# Legal background: source register
+
+The built-in corpus contains **five background overviews** of the Transfer of Property Act, 1882 (Act 4 of 1882, Chapter V), published by India Code, Government of India. Entries are tagged `IN` / `rental_agreement`, and are **not statutory quotations or decisions about a specific tenancy**.
+
+- Canonical [India Code act record](https://www.indiacode.nic.in/handle/123456789/2338) and [official PDF](https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf).
+- During implementation, the live host returned `403` or timed out here. The overviews and page ranges were checked against the [11 February 2026 archive of the official India Code PDF](https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf). The captured PDF was 46 pages, SHA-256 `5223fdf06a0aa3ed14ca62cb2b6b923d42e14a159d7f2c8b8f96cbe1800a7a3a`. The archive is a fallback, not a promise that the snapshot is the latest law. The capture date is not an effective date.
+
+| Stable ID | PDF pages | Verified scope of the overview |
+|---|---:|---|
+| `in-tpa-1882-s105` | [37](https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=37) | Definition of a lease and the terms lessor, lessee, premium and rent. Does not set a private rent amount. |
+| `in-tpa-1882-s106` | [38](https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=38) | Default duration and notice, absent a contract, local law, or usage to the contrary; distinguishes lease purposes and describes service of notice. No automatic notice period is supplied to a given agreement. |
+| `in-tpa-1882-s107` | [38](https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=38) | How leases are made; registered-instrument rule for the stated classes, including year-to-year and terms exceeding one year. Not a complete registration checklist. |
+| `in-tpa-1882-s108` | [38–40](https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=38) | Default rights and liabilities absent contract/local usage to the contrary, including repairs the lessor is already bound to make, care of property and returning possession. Does not allocate any specific repair bill. |
+| `in-tpa-1882-s111` | [40–41](https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=40) | Ways a lease ends, including expiry, surrender, specified forfeiture and expiry of duly given notice. Does not establish a right to terminate early. |
+
+## Maintenance and limits
+
+Corpus definitions are in [`backend/app/data/legal-sources.json`](../backend/app/data/legal-sources.json). The API seeds public records on startup and does not crawl legal sites or resolve applicability. A lexical hit or vector rank only indicates possible relevance. For a corpus update, verify the publisher, current text, jurisdiction, provision, publication/version fields and any independently confirmed effective dates; keep the stable IDs, rebuild changed embeddings, and rerun the retrieval fixtures. Document changes to the source here.
+
+Independent legal review and state-specific coverage are not included. The corpus omits local rent-control and registration/stamp rules, state amendments, case law, and factual determinations. There is no model-provided assurance of validity, enforceability, or compliance.

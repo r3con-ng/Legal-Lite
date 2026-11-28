@@ -1,0 +1,15 @@
+alembic>=1.17,<2
+argon2-cffi>=25,<26
+email-validator>=2.2,<3
+fastapi>=0.125,<1
+httpx>=0.28,<1
+pgvector>=0.4,<1
+psycopg[binary]>=3.2,<4
+pydantic-settings>=2.10,<3
+PyMuPDF>=1.26,<2
+python-docx>=1.2,<2
+python-multipart>=0.0.22,<1
+reportlab>=4.4,<6
+SQLAlchemy>=2.0,<2.1
+uharfbuzz>=0.53,<1
+uvicorn>=0.34,<1

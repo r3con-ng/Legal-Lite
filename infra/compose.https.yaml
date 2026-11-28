@@ -1,0 +1,35 @@
+services:
+  db:
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD before deploying}
+  backend:
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      SECURE_COOKIES: "true"
+      FRONTEND_ORIGIN: https://${SITE_DOMAIN:?Set SITE_DOMAIN before deploying}
+      # Only services on this private Compose network can reach the API port.
+      FORWARDED_ALLOW_IPS: "*"
+  frontend:
+    restart: unless-stopped
+    ports: !reset []
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN before deploying}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:

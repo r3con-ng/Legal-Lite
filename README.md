@@ -34,6 +34,7 @@ The hackathon MVP focuses on **Indian rental agreements**. The architecture is d
 - Document-specific Q&A with source references
 - PDF report generation
 - Local inference by default; cloud inference only after explicit consent
+- A signed-out, offline sample with prepared answers and a bilingual report
 
 ## Architecture at a glance
 
@@ -55,20 +56,18 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the detailed design and [API_SPECIFIC
 
 ## Technology stack
 
-| Layer | Planned technology |
+| Layer | Technology |
 |---|---|
-| Frontend | Next.js, TypeScript, Tailwind CSS, shadcn/ui |
+| Frontend | Next.js, TypeScript, Tailwind CSS, native dialog controls |
 | Backend | Python, FastAPI, Pydantic |
-| Database | PostgreSQL, pgvector |
+| Database | SQLAlchemy, Alembic, PostgreSQL/pgvector; SQLite for development |
 | PDF parsing | PyMuPDF |
-| DOCX parsing | python-docx / Docling |
-| OCR fallback | PaddleOCR |
-| Local model runtime | Ollama with an evaluated Qwen instruct model |
-| Embeddings | BGE-M3 or an evaluated multilingual alternative |
+| DOCX parsing | python-docx |
+| OCR fallback | Tesseract (English and Hindi); optional PaddleOCR adapter |
+| Local model runtime | Ollama with a configurable Qwen instruct model |
+| Embeddings | BGE-M3 (1,024 dimensions); keyword fallback |
 | Reports | ReportLab |
 | Development | Docker Compose, GitHub |
-
-Technology choices may be adjusted after a small benchmark; keep interfaces provider-agnostic.
 
 ## Repository layout
 
@@ -88,36 +87,54 @@ Legal-Lite-/
 
 ## Getting started
 
-This repository currently contains the engineering plan and scaffold. Application services are added in the implementation tasks.
-
-### Prerequisites
-
-- Git
-- Node.js LTS and npm/pnpm
-- Python 3.11+
-- Docker and Docker Compose
-- Ollama (for local model inference)
-
-### Clone
+### Try the sample without an API or model
 
 ```bash
-git clone https://github.com/r3con-ng/Legal-Lite-.git
-cd Legal-Lite-
+cd frontend
+npm ci
+npm run dev
 ```
 
-### Development workflow
+Open [http://localhost:3000](http://localhost:3000) and choose **Try a sample**. The agreement, clause comparisons, attention flags, three prepared chat questions, page previews, and report are bundled with the frontend. Nothing is uploaded for this path. Use Node.js 22 or later.
 
-1. Read [ARCHITECTURE.md](ARCHITECTURE.md).
-2. Agree on request/response contracts in [API_SPECIFICATION.md](API_SPECIFICATION.md).
-3. Pick an unassigned task from [DEVELOPMENT_TASKS.md](DEVELOPMENT_TASKS.md).
-4. Create a feature branch: `git switch -c feat/short-description`.
-5. Open a pull request against `main` (or the team's agreed integration branch).
-6. Add tests and update docs when contracts or architecture change.
+### Run the private workspace locally
+
+Use Python 3.12, Node.js 22+, and static Noto Sans / Noto Sans Devanagari fonts. For scanned pages, install Tesseract with `eng` and `hin` language data. In the repository root:
+
+```bash
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+cp .env.example .env     # only if .env does not already exist
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+Run the frontend separately as above. The API creates the default SQLite database under `storage/`. Upload [`sample_docs/rental-agreement.pdf`](sample_docs/rental-agreement.pdf), register a private account, and choose **Analyze agreement**. API docs for development are at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+
+For explanations on agreements other than the prepared sample, start a **private** Ollama instance and pull `qwen2.5:7b-instruct` (or set `OLLAMA_MODEL` to another locally installed instruct model). If Ollama is off or returns unusable output, the workspace still shows the original, deterministic flags, and extractive answers with uncertainty; it does not pretend to simplify or translate arbitrary clauses offline.
+
+### Run with PostgreSQL and pgvector
+
+```bash
+docker compose up --build -d
+```
+
+Open [http://localhost:3000](http://localhost:3000). To enable local models and embeddings, or deploy behind HTTPS, see the [deployment guide](docs/DEPLOYMENT.md). The Compose setup keeps PostgreSQL, the API, and Ollama off host ports. It is not a published demo URL.
+
+### Verify
+
+```bash
+python -m pip install -r backend/requirements-dev.txt
+python -m pytest
+python -m ruff check backend tests sample_docs
+```
+
+Run `npm run lint`, `npm run check`, and `npm run build` from `frontend/`. For browser and optional live-provider tests, reproducible fixtures, source verification, and evaluation results, see [docs](docs/README.md).
 
 ## Privacy and security principles
 
 - Local model inference is the default.
-- No document is sent to a cloud model without explicit user consent.
+- No cloud requests occur without consent for the specific analysis. Even then, only allowlisted terms are sent, not originals, amounts, IDs, or chat history. The surrounding terms may still reveal context.
 - Never silently fall back from local to cloud inference.
 - Keep uploaded documents private and enforce ownership on every document, analysis, chat, and report route.
 - Do not log document contents, secrets, or personal data.
@@ -126,7 +143,7 @@ cd Legal-Lite-
 
 ## Legal-source policy
 
-Use curated, official sources where possible, including India Code, the Legislative Department, CBIC, and the GST Portal. Store source title, URL, jurisdiction, provision/section, version, and verified effective-date metadata. Do not claim that a provision applies without checking context and jurisdiction.
+The corpus covers only a few central lease provisions. Its entries are overviews, not statutory quotations or determinations of applicable law. See [source verification and scope](docs/SOURCES.md).
 
 ## Team roles
 
@@ -137,7 +154,7 @@ Use curated, official sources where possible, including India Code, the Legislat
 
 ## Hackathon demo path
 
-Upload a synthetic rental agreement → review extracted clauses → switch English/Hindi explanations → inspect an evidence-linked attention flag → ask a question → download the report.
+See the [demo walkthrough, screenshots, recording and presentation](docs/DEMO.md).
 
 ## Contributing
 

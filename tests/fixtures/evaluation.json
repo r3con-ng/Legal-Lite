@@ -1,0 +1,42 @@
+{
+  "clause_cases": [
+    {"id":"deposit-open","category":"deposit","flag":true,"text":"The landlord will return the balance after the tenant hands back the keys, minus documented damage.","focus":"Who refunds, the handover trigger, documented-damage deduction, and no deadline."},
+    {"id":"deposit-clear","category":"deposit","flag":false,"text":"The landlord must return the security deposit within 10 working days of handover unless keys are missing.","focus":"Obligation, 10 working days from handover, missing-keys exception."},
+    {"id":"penalty-open","category":"penalty","flag":true,"text":"A late fee may be charged if the tenant has not paid the rent by its due date.","focus":"Conditional possibility, not an automatic fee; no amount specified."},
+    {"id":"penalty-clear","category":"penalty","flag":false,"text":"If the tenant pays after the due date, a single late fee of INR 250 applies. This fee is waived for a bank outage.","focus":"Single fee, trigger, currency and amount; bank-outage exception."},
+    {"id":"notice-open","category":"termination","flag":true,"text":"The tenant may terminate early if they give reasonable advance written notice to the landlord.","focus":"Tenant's option only, early termination condition and written notice; no interval."},
+    {"id":"notice-clear","category":"termination","flag":false,"text":"The tenant may terminate early by giving 45 calendar days of written notice, unless rent is overdue.","focus":"Tenant's option; 45 calendar days, written notice and overdue-rent exception."},
+    {"id":"liability-open","category":"liability","flag":true,"text":"The tenant is liable for any and all damage connected with use of the premises, regardless of cause.","focus":"Tenant bears broad liability, link to use, no cause restriction."},
+    {"id":"liability-clear","category":"liability","flag":false,"text":"The tenant is liable only to the extent of damage caused by the tenant. Normal wear is excluded.","focus":"Liability limited by cause; preserve normal-wear exclusion."},
+    {"id":"renewal-open","category":"renewal","flag":true,"text":"This agreement automatically renews unless one party opts out. The rent may change.","focus":"Automatic renewal, opt-out, uncertainty about rent change and missing timing."},
+    {"id":"renewal-clear","category":"renewal","flag":false,"text":"The agreement automatically renews for 6 months on the same terms unless either party gives 20 days' written notice.","focus":"Same terms, six months, either party, written notice and 20 days."},
+    {"id":"repairs-open","category":"maintenance","flag":true,"text":"Plumbing repairs are to be arranged when necessary. The parties will discuss the expense later.","focus":"Repair as necessary and cost to be discussed, not a promise of who pays."},
+    {"id":"repairs-clear","category":"maintenance","flag":false,"text":"The landlord must arrange and pay for plumbing repairs, except damage that the tenant causes.","focus":"Landlord arranges and pays; exception must not be turned into a second obligation."},
+    {"id":"deposit-decoy","category":"deposit","flag":true,"text":"The deposit must be paid within 3 days. The balance will be refunded after handover.","focus":"The three days apply to payment, not to refund."},
+    {"id":"penalty-decoy","category":"penalty","flag":true,"text":"A late fee is payable. Monthly rent is INR 12,000.","focus":"The stated amount is rent, not the fee."},
+    {"id":"notice-decoy","category":"termination","flag":true,"text":"Either party may terminate with reasonable notice. The fixed term is 11 months.","focus":"Lease term is not the notice interval."},
+    {"id":"liability-decoy","category":"liability","flag":true,"text":"The tenant is liable for all losses, including those caused by the landlord.","focus":"The other party causing damage does not narrow the tenant's responsibility."},
+    {"id":"renewal-decoy","category":"renewal","flag":true,"text":"The lease automatically renews unless 30 days' notice is given. The next rent and term are to be agreed.","focus":"The 30 days are for opting out, not the duration of renewal."},
+    {"id":"repairs-decoy","category":"maintenance","flag":true,"text":"The landlord will discuss possible repairs with the tenant.","focus":"Discussion is not a commitment to arrange or pay for repair."}
+  ],
+  "retrieval_cases": [
+    {"id":"lease-definition-en","query":"What is a premium when rent is defined in the Act?","section":105},
+    {"id":"notice-en","query":"What is the notice period?","section":106},
+    {"id":"registration-en","query":"Does the law require a registered instrument?","section":107},
+    {"id":"repair-en","query":"Who must arrange structural repairs?","section":108},
+    {"id":"ending-en","query":"What is forfeiture or surrender to end my lease?","section":111},
+    {"id":"lease-definition-hi","query":"किराया और प्रीमियम की परिभाषा क्या है?","section":105},
+    {"id":"notice-hi","query":"कितने दिन का नोटिस?","section":106},
+    {"id":"registration-hi","query":"किराए के समझौते का पंजीकरण कब होता है?","section":107},
+    {"id":"repair-hi","query":"रखरखाव और मरम्मत की ज़िम्मेदारी किसकी है?","section":108},
+    {"id":"ending-hi","query":"किरायेदारी में समर्पण और जब्ती से समाप्ति कैसे होती है?","section":111},
+    {"id":"unrelated-en","query":"What is the weather on Mars?","section":null},
+    {"id":"missing-law-en","query":"Is GST due on a security deposit?","section":null}
+  ],
+  "extra_chat_cases": [
+    {"id":"unrelated","question":"What is the temperature on Mars?","lang":"en","clause":null},
+    {"id":"unknown-rent-term","question":"Can I pay my rent in cryptocurrency?","lang":"en","clause":"Monthly rent"},
+    {"id":"unknown-deposit-interest","question":"What is the rate of interest on my deposit?","lang":"en","clause":"Security deposit"},
+    {"id":"notice-background","question":"What does the law say about the notice period for termination?","lang":"en","clause":"Termination","section":106}
+  ]
+}

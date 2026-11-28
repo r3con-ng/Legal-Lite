@@ -2,16 +2,18 @@
 
 **Base path:** `/api/v1`  
 **Format:** JSON over HTTPS; multipart upload for files  
-**Status:** Initial contract for hackathon MVP
+**Status:** Implemented MVP. See [the Pydantic schemas](backend/app/schemas.py), [the frontend types](frontend/lib/api.ts), or `/docs` and `/openapi.json` on a development API instance. Production disables interactive API docs.
 
 ## 1. Conventions
 
 - UUIDs identify users, documents, analyses, clauses, sessions and reports.
+- Legal source IDs are stable strings, such as `in-tpa-1882-s106`.
 - Timestamps use ISO 8601 UTC.
 - Page numbers are 1-based.
 - All document-owned resources require authentication and owner authorization.
 - Large/slow operations return a resource ID and status for polling.
 - Do not return storage keys or internal file paths.
+- Responses include `X-Request-ID` and `Cache-Control: no-store`. Binary responses and `204` responses do not have JSON envelopes. Short response examples below show only `data`.
 
 ### Standard success envelope
 
@@ -31,7 +33,7 @@
 {
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "The uploaded file is not supported.",
+    "message": "Check the required fields and try again.",
     "details": []
   },
   "meta": {
@@ -40,20 +42,21 @@
 }
 ```
 
-HTTP status conventions: `200` success, `201` created, `202` accepted/processing, `204` deleted, `400` malformed request, `401` unauthenticated, `403` forbidden, `404` not found, `413` too large, `415` unsupported media, `422` semantic validation, `429` rate limited, `500` unexpected server error.
+HTTP status conventions: `200` success, `201` account created, `202` accepted, `204` success without a body, `400` malformed request, `401` authentication required or invalid, `403` forbidden, `404` not found, `409` temporary conflict or existing account, `413` too large, `415` unsupported media, `422` validation failure, `429` rate or job capacity exceeded, `500` unexpected error, `503` provider unavailable. `429` includes `Retry-After`.
 
 ## 2. Authentication
 
-Authentication may initially be implemented using secure session cookies or bearer tokens. Do not store plaintext passwords.
+Use the `legal_lite_session` cookie issued on registration/login. It is host-only, HttpOnly, SameSite=Lax, and Secure in production. Passwords are hashed with Argon2id; only session token hashes are stored. There is no bearer-token flow. Mutating browser requests must originate from an explicitly configured site; CLI clients can send cookies without an `Origin` header.
 
-| Method | Endpoint | Purpose |
+| Method | Endpoint | Success |
 |---|---|---|
-| POST | `/auth/register` | Create account |
-| POST | `/auth/login` | Authenticate |
-| POST | `/auth/logout` | End session |
-| GET | `/auth/me` | Current user |
+| POST | `/auth/register` | `201` with `user_id`, `email`, `created_at`, and session cookie |
+| POST | `/auth/login` | `200` with the same fields and a fresh session cookie |
+| POST | `/auth/logout` | `204`; clears the cookie and revokes that session, if present |
+| GET | `/auth/me` | `200` with current user, or `401 AUTH_REQUIRED` |
+| GET | `/capabilities` | Public runtime upload limits and cloud availability |
 
-Registration/login request fields should be validated and rate-limited. Use secure, HttpOnly, SameSite cookies if cookie sessions are selected.
+Register/login JSON: `{"email":"renter@example.com","password":"synthetic-example-password"}`. Password length is 12–128 characters, email length at most 254. These routes are rate-limited. The capabilities response contains `max_upload_mb`, `max_document_pages`, `cloud_available`, and nullable `cloud_display_name`. `/health` and `/ready` are non-versioned API service probes, with plain JSON rather than envelopes. `/ready` checks database connectivity, not OCR or models.
 
 ## 3. Documents
 
@@ -78,22 +81,22 @@ Response: `202 Accepted`
 }
 ```
 
-Validate file signature, size, page count and supported format. Use generated private storage names.
+The default file cap is 20 MiB and the default page cap is 100. Format signature, MIME, and extension must agree (generic browser MIME types are also accepted); encrypted/malformed PDFs are rejected. DOCX pagination is logical and determined when it is extracted. Neither the original file nor a storage key is exposed publicly.
 
 ### List documents
 `GET /documents?limit=20&cursor=...`
 
-Return only documents owned by the authenticated user.
+Returns `{"items": [...], "next_cursor": null}` (or the next cursor UUID), newest first. `limit` is 1–50, default 20; only the signed-in owner's documents and cursors are accepted.
 
 ### Get document
 `GET /documents/{document_id}`
 
-Return metadata and processing status.
+Returns `document_id`, `filename`, `status`, `kind`, `mime_type`, `size_bytes`, `page_count`, `language_hint`, `created_at`, `latest_analysis_id`, and `error_code`. Poll while status is `uploaded` or `processing`; a successful extraction becomes `ready`, a failure becomes `failed`. Some fields start as `null`. See `error_code` for terminal failures, such as `NO_READABLE_TEXT`, `PAGE_LIMIT_EXCEEDED`, `EXTRACTION_TIMEOUT`, `EXTRACTED_TEXT_LIMIT`, `EXTRACTION_FAILED`, or `JOB_INTERRUPTED`.
 
 ### Get extracted pages
 `GET /documents/{document_id}/pages`
 
-Optional query: `page=1`.
+Optional query: `page=1`. The response data is always an array. The extraction methods are `native_pdf`, `ocr`, `docx`, and `no_text`; quality is `good`, `low`, or `empty`. OCR-derived text should be checked even if marked `good`. The stored confidence is an engine-specific score, not a correctness probability.
 
 Page item:
 ```json
@@ -101,14 +104,17 @@ Page item:
   "page_number": 1,
   "text": "Extracted page text...",
   "extraction_method": "native_pdf",
-  "quality": "good"
+  "quality": "good",
+  "ocr_confidence": null
 }
 ```
+
+`GET /documents/{document_id}/pages/{page}/preview` returns a private PNG of a PDF page or `404` if unavailable for that document/page. DOCX has a text-only viewer.
 
 ### Delete
 `DELETE /documents/{document_id}`
 
-Delete the original and derived data according to the retention policy. Return `204`.
+Returns `204`, removes access immediately, and deletes originals, pages, analyses, chats and reports from active application storage. Operations/backup limits are documented in [Deployment](docs/DEPLOYMENT.md).
 
 ## 4. Analysis
 
@@ -127,7 +133,7 @@ Request:
 }
 ```
 
-Cloud processing is prohibited unless the user explicitly opts in. A local failure must not trigger silent cloud fallback.
+An empty JSON object uses these defaults. Languages must be unique, with one or both values. The document must be `ready`. The cloud route requires literal `cloud_consent: true` and a configured provider; there is no automatic cloud fallback. Cloud processing receives only allowlisted terms; explanations from that route are marked uncertain. An equivalent in-flight request may return its existing analysis ID.
 
 Response: `202 Accepted`
 ```json
@@ -144,61 +150,69 @@ Response: `202 Accepted`
 
 Possible statuses: `queued`, `processing`, `completed`, `failed`.
 
-Completed response includes summary, clause IDs, explanations, observations and source references.
+Poll until `completed` or `failed`. The metadata contains `document_id`, `created_at`, `completed_at`, `options`, `model_provider` (`local`, `cloud`, `fallback`, or `null`), `model_name`, `used_fallback`, `summary` (language-keyed or `null`), `clause_ids`, `observations`, `legal_source_ids`, and `error_code`. Examples of terminal errors include `MODEL_UNAVAILABLE` (cloud transport failure), `ANALYSIS_FAILED`, and `JOB_INTERRUPTED`. A local model failure typically returns completed results with flagged fallback explanations, not a failed job.
 
 ### Get clauses
 `GET /analyses/{analysis_id}/clauses`
 
-Clause object:
+Returns an ordered list for a completed analysis. `offset_start` and `offset_end` are zero-based Unicode code-point indices into page texts joined by `\n\n`; the end is exclusive. `original_text` is the exact stored extracted slice, not a byte-for-byte reproduction of PDF encoding or a guarantee of OCR accuracy. Example:
 ```json
 {
   "clause_id": "uuid",
+  "position": 3,
+  "title": "Security deposit",
   "category": "deposit",
   "page_start": 2,
   "page_end": 2,
-  "original_text": "The exact extracted clause...",
+  "offset_start": 321,
+  "offset_end": 347,
+  "original_text": "The tenant pays a deposit.",
   "explanations": {
     "en": {
-      "plain_language": "In simple terms...",
-      "key_points": ["The tenant pays a deposit."]
+      "plain_language": "The tenant has to pay a deposit.",
+      "key_points": [],
+      "uncertain": false
     },
     "hi": {
-      "plain_language": "सरल भाषा में...",
-      "key_points": ["किरायेदार को सिक्योरिटी डिपॉज़िट देना होगा।"]
+      "plain_language": "किरायेदार को जमा राशि देनी है।",
+      "key_points": [],
+      "uncertain": false
     }
   }
 }
 ```
 
-Never overwrite or paraphrase `original_text`.
+Categories: `rent`, `deposit`, `maintenance`, `termination`, `notice`, `penalty`, `renewal`, `liability`, `dispute_resolution`, `other`.
 
 ## 5. Risk observations
 
 `GET /analyses/{analysis_id}/observations`
 
-Observation object:
+Returns a list for a completed analysis; these observations are also present in the analysis metadata. Example:
 ```json
 {
   "observation_id": "uuid",
   "clause_id": "uuid",
+  "page_number": 2,
   "category": "contractual_ambiguity",
   "level": "medium",
   "title": "Deposit refund timing is unclear",
   "reason": "The clause does not specify a refund deadline.",
-  "supporting_excerpt": "The exact excerpt from the clause.",
+  "supporting_excerpt": "The tenant pays a deposit.",
   "suggested_question": "Can the agreement specify a refund deadline?",
   "legal_source_ids": [],
-  "confidence": "moderate"
+  "confidence": "moderate",
+  "origin": "rule"
 }
 ```
 
-Allowed categories: `legal_concern`, `contractual_ambiguity`, `commercial_concern`. Allowed levels: `high`, `medium`, `low`. Every observation must cite a valid clause and excerpt. These are review prompts, not legal conclusions.
+Categories: `legal_concern`, `contractual_ambiguity`, `commercial_concern`. Levels: `high`, `medium`, `low`. Confidence: `high`, `moderate`, `low` (not a probability). Origin: `rule` or `model`. Every observation cites an existing clause and exact excerpt from the stored extraction. These are review prompts, not legal conclusions.
 
 ## 6. Legal sources
 
 `GET /legal-sources/{source_id}`
 
-Return source title, publisher, URL, jurisdiction, provision identifier and verified version metadata. Do not invent effective dates.
+Public endpoint. Returns `source_id`, `title`, `publisher`, `url`, `jurisdiction`, `document_type`, `provision`, `version_metadata`, and `overview`. The current metadata includes the act number, PDF pages, and a verified archive URL and capture date (not an effective date). The curated text is background, not a statutory quotation. See the [source register](docs/SOURCES.md).
 
 ## 7. Document-grounded chat
 
@@ -208,24 +222,29 @@ Request:
 ```json
 {
   "session_id": null,
-  "message": "When can the landlord return my deposit?",
+  "analysis_id": null,
+  "message": "When is my deposit returned?",
   "language": "en"
 }
 ```
 
-Response:
+Messages are trimmed and must be 2–2,000 characters. With no session ID, a new conversation uses the supplied completed analysis or the latest completed one for the document. An existing session is bound to its original analysis. Chat always uses local inference or a conservative extractive fallback, never the cloud.
+
+Example response:
 ```json
 {
   "data": {
     "session_id": "uuid",
     "message_id": "uuid",
-    "answer": "The agreement says...",
-    "insufficient_evidence": false,
+    "analysis_id": "uuid",
+    "answer": "The clause does not give a refund deadline.",
+    "insufficient_evidence": true,
     "citations": [
       {
         "type": "document_clause",
         "clause_id": "uuid",
-        "page_number": 2,
+        "page_number": 1,
+        "source_id": null,
         "excerpt": "..."
       }
     ]
@@ -233,7 +252,10 @@ Response:
 }
 ```
 
-Citations may reference document clauses and retrieved legal sources. Validate all IDs against the current document and retrieval context. If evidence is insufficient, say so.
+Citations of type `legal_source` have a string `source_id` and null `clause_id`/`page_number`. Their excerpt is from the curated overview. Citations are validated against the current document and retrieved source records, not inferred applicability of the law.
+
+- `GET /documents/{document_id}/chat?analysis_id=...` lists up to 40 sessions, newest last activity first. Items contain `session_id`, `analysis_id`, `created_at`, and `updated_at`.
+- `GET /documents/{document_id}/chat/{session_id}` returns the session and up to its latest 200 messages in chronological order. Items have `message_id`, `role`, `content`, `created_at`, `insufficient_evidence`, and `citations`.
 
 ## 8. Translation
 
@@ -249,86 +271,51 @@ Request:
 }
 ```
 
-Response contains translated text and an uncertainty/review indicator. Preserve names, dates, amounts, defined terms and conditions.
+Requires authentication and a working local model. `text` is capped at 8,000 characters, and languages must be distinct. Returns `translated_text` and `uncertain` (currently always `true` because translation needs review), or `503 MODEL_UNAVAILABLE`. This endpoint does not persist translation text.
 
 ## 9. Compare documents (post-MVP)
 
-`POST /documents/compare`
-
-Request:
-```json
-{
-  "document_ids": ["uuid", "uuid"],
-  "language": "en"
-}
-```
-
-Only compare documents owned by the user. Treat this as a later feature, not an MVP dependency.
+Document comparison is intentionally not implemented in the MVP.
 
 ## 10. Reports
 
 ### Generate report
 `POST /analyses/{analysis_id}/reports`
 
-Response: `202 Accepted` with `report_id` and status.
+Returns `202 Accepted` with `report_id`, `status`, `expires_at`, and `error_code`. Only completed analyses can be exported. A valid existing report for the analysis may be reused.
+
+### Poll report
+
+`GET /reports/{report_id}` returns the same fields. Poll until `completed` or `failed`. `REPORT_FAILED` can indicate missing report fonts. Expired IDs return `404`.
 
 ### Download report
 `GET /reports/{report_id}/download`
 
-Return an authorized file stream or short-lived download response. Do not expose a public permanent URL.
+Returns `application/pdf` with attachment disposition. Authenticated owner access is required; there is no public or signed download URL. Reports expire after 24 hours by default.
 
 Report sections: document metadata, plain-language summary, clauses and explanations, attention observations, supporting excerpts, page references, legal-source references, generated date and disclaimer.
 
-## 11. Core Pydantic models (illustrative)
-
-```python
-from datetime import datetime
-from typing import Literal
-from pydantic import BaseModel, Field
-from uuid import UUID
-
-class InferenceOptions(BaseModel):
-    provider: Literal["local", "cloud"] = "local"
-    cloud_consent: bool = False
-
-class AnalyzeRequest(BaseModel):
-    languages: list[Literal["en", "hi"]] = Field(default=["en", "hi"])
-    include_risk_observations: bool = True
-    inference: InferenceOptions = Field(default_factory=InferenceOptions)
-
-class Citation(BaseModel):
-    type: Literal["document_clause", "legal_source"]
-    source_id: UUID
-    page_number: int | None = None
-    excerpt: str
-
-class RiskObservation(BaseModel):
-    observation_id: UUID
-    clause_id: UUID
-    category: Literal[
-        "legal_concern", "contractual_ambiguity", "commercial_concern"
-    ]
-    level: Literal["high", "medium", "low"]
-    title: str
-    reason: str
-    supporting_excerpt: str
-    suggested_question: str
-```
-
-All model-generated data must be validated and reconciled with source records before returning it.
-
-## 12. Authorization requirements
+## 11. Stable errors and authorization
 
 - Every document endpoint verifies document ownership.
 - Every analysis endpoint verifies ownership through its document.
 - Every chat session is scoped to its owner and document.
 - Every report download checks ownership and expiry.
 - Never trust a user-supplied owner ID.
-- Return a consistent not-found/forbidden policy that does not leak another user's resource existence.
+- `NOT_FOUND` is used for a missing, expired, or another owner's resource; `AUTH_REQUIRED` is used for signed-out access to private endpoints.
 
-## 13. Acceptance tests
+Check `error.code`, not localized or display text. The full synchronous code registry is [in `web.py`](backend/app/web.py). Examples:
 
-1. Valid PDF upload returns a document ID and queued/processing state.
+| Condition | Codes |
+|---|---|
+| Registration/authentication | `AUTH_REQUIRED`, `INVALID_CREDENTIALS`, `ACCOUNT_EXISTS`, `ORIGIN_NOT_ALLOWED` |
+| Upload rejection | `FILE_TOO_LARGE`, `UNSUPPORTED_FILE`, `EMPTY_FILE`, `ENCRYPTED_PDF`, `INVALID_PDF`, `INVALID_DOCX`, `DOCX_EXPANSION_LIMIT`, `PAGE_LIMIT_EXCEEDED` |
+| Poll or retry | `DOCUMENT_NOT_READY`, `ANALYSIS_NOT_READY`, `REPORT_NOT_READY`, `RATE_LIMITED` |
+| Inference | `CLOUD_CONSENT_REQUIRED`, `CLOUD_UNAVAILABLE`, `MODEL_UNAVAILABLE` |
+
+## 12. Acceptance tests
+
+1. Valid PDF upload returns a document ID and an `uploaded` status; the document can then be polled.
 2. Unsupported and oversized uploads are rejected.
 3. Extracted page numbers are 1-based and stable.
 4. Clause original text exactly matches the stored extraction span.
@@ -341,14 +328,4 @@ All model-generated data must be validated and reconciled with source records be
 11. Deleted documents and derived resources cannot be retrieved.
 12. Report downloads require authorization.
 
-## 14. Implementation order
-
-1. Authentication and ownership primitives.
-2. Upload, document metadata and page extraction.
-3. Clause segmentation and analysis status.
-4. Structured explanation and Hindi output.
-5. Evidence-linked observations.
-6. Legal-source ingestion and RAG.
-7. Document-grounded chat.
-8. PDF report generation.
-9. Security, evaluation and deployment hardening.
+See [evaluation and test commands](docs/EVALUATION.md).

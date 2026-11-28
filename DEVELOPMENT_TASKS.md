@@ -5,6 +5,19 @@
 **MVP:** Indian rental agreement understanding  
 **Priority legend:** P0 = demo-critical; P1 = valuable if time permits
 
+## Implementation handoff
+
+The MVP is implemented for local use. See [setup](README.md#getting-started), [evaluation](docs/EVALUATION.md), and the [offline walkthrough and presentation](docs/DEMO.md). The acceptance checklist below is the original plan; the following items are not closed:
+
+| Area | Remaining verification |
+|---|---|
+| Sample wording, bilingual release quality (LL-003, LL-024, LL-052) | Independent Indian tenancy-law and Hindi review, and representative holdout examples. A small local-model trial did not meet the bilingual checks. |
+| Embeddings (LL-034) | The pgvector integration works with synthetic vectors; the real BGE-M3 download and measured relevance are not verified here. |
+| Deployment (LL-060, LL-061) | Compose configuration, native migrations, and local Caddy TLS routing were checked. Fresh container startup and a hosted HTTPS demo need Docker access and an approved host/domain. |
+| Integration | No Git repository or remote is configured in this workspace, so changes are local and haven't been reviewed or merged. |
+
+Tesseract English/Hindi is the packaged OCR path for LL-014; PaddleOCR is an optional adapter. Comparison remains post-MVP.
+
 ## 1. Definition of done
 
 A task is done when:

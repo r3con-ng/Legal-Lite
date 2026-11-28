@@ -13,6 +13,7 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
 
 # Node
 node_modules/
@@ -20,6 +21,9 @@ node_modules/
 out/
 dist/
 coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
 
 # Local data and generated artifacts
 uploads/

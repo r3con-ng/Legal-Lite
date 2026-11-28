@@ -1,0 +1,585 @@
+{
+  "document": {
+    "document_id": "33eaf200-2251-46e0-8bb1-727ef05788fd",
+    "status": "ready",
+    "filename": "Sample Rental Agreement.pdf",
+    "kind": "pdf",
+    "mime_type": "application/pdf",
+    "size_bytes": 4116,
+    "page_count": 3,
+    "language_hint": null,
+    "created_at": "2026-11-28T18:24:24.357375Z",
+    "latest_analysis_id": "b877b1db-e978-4fef-b73b-226812304f59",
+    "error_code": null
+  },
+  "analysis": {
+    "analysis_id": "b877b1db-e978-4fef-b73b-226812304f59",
+    "status": "completed",
+    "document_id": "33eaf200-2251-46e0-8bb1-727ef05788fd",
+    "created_at": "2026-11-28T18:24:24.437365Z",
+    "completed_at": "2026-11-28T18:24:24.507193Z",
+    "options": {
+      "languages": [
+        "en",
+        "hi"
+      ],
+      "include_risk_observations": true,
+      "inference": {
+        "provider": "local",
+        "cloud_consent": false
+      }
+    },
+    "model_provider": "fallback",
+    "model_name": "rules-and-demo-v1",
+    "used_fallback": true,
+    "summary": {
+      "en": "Found 11 sections across 3 source pages. Key topics: rent, security deposit, penalty, maintenance, termination, notice. 6 items marked for review.",
+      "hi": "स्रोत के 3 पृष्ठों में 11 अंश मिले। मुख्य विषय: किराया, सुरक्षा जमा, जुर्माना, रखरखाव, समाप्ति, नोटिस। समीक्षा के लिए 6 बिंदु चिह्नित हैं।"
+    },
+    "clause_ids": [
+      "a0c4975c-6cd2-4127-94e9-9b768ed586e8",
+      "95c8cff4-f92e-4392-9f33-832305b76d1d",
+      "1f6165d8-8e07-4e52-99b7-814de41e5e51",
+      "5b004240-b850-43a3-a915-20b2b35e660c",
+      "eb7a656a-6492-4d9d-8fc7-643b37e2b9f4",
+      "9d65eaec-6562-452b-b4fe-4e0c25dae800",
+      "8946fc27-15db-47f9-a093-ba00f1902579",
+      "ff13eaf0-d403-4f13-a965-528100c16bda",
+      "4e7afc9b-cf30-4608-a6ea-e2643346a046",
+      "6f1a3924-b0d8-4686-8fd9-136115ea80ee",
+      "8397f802-786f-4d2e-9703-c5674367332c"
+    ],
+    "observations": [
+      {
+        "observation_id": "f4508652-e641-4baa-9990-f2671e3dd321",
+        "clause_id": "5b004240-b850-43a3-a915-20b2b35e660c",
+        "page_number": 1,
+        "category": "contractual_ambiguity",
+        "level": "medium",
+        "title": "No clear deposit refund deadline",
+        "reason": "This deposit passage does not give a clear deadline for the refund.",
+        "supporting_excerpt": "3. Security deposit\nThe tenant pays a refundable security deposit of INR 24,000. The landlord will\nrefund the balance after handover, minus unpaid rent and documented damage.",
+        "suggested_question": "Can we agree on a refund deadline after handover?",
+        "legal_source_ids": [],
+        "confidence": "moderate",
+        "origin": "rule"
+      },
+      {
+        "observation_id": "095ebd81-2b6d-477b-aaed-e5cdd5b346dd",
+        "clause_id": "eb7a656a-6492-4d9d-8fc7-643b37e2b9f4",
+        "page_number": 1,
+        "category": "contractual_ambiguity",
+        "level": "medium",
+        "title": "No clear penalty amount or formula",
+        "reason": "A charge is mentioned, but this passage does not show a clear way to calculate it.",
+        "supporting_excerpt": "4. Late payment penalty\nIf rent is late, the landlord may charge a reasonable late payment penalty. The\ntenant will be informed of the charge.",
+        "suggested_question": "What is the exact charge, calculation, or maximum?",
+        "legal_source_ids": [],
+        "confidence": "moderate",
+        "origin": "rule"
+      },
+      {
+        "observation_id": "419f582e-5f37-46ab-9386-d4c7f237baa6",
+        "clause_id": "9d65eaec-6562-452b-b4fe-4e0c25dae800",
+        "page_number": 2,
+        "category": "contractual_ambiguity",
+        "level": "medium",
+        "title": "Maintenance responsibility is unclear",
+        "reason": "This passage does not clearly say who should arrange or pay for the work.",
+        "supporting_excerpt": "5. Maintenance and repairs\nRoutine maintenance and major repairs will be arranged as needed. The landlord and\ntenant will discuss the work from time to time.",
+        "suggested_question": "Who arranges and pays for routine upkeep and major repairs?",
+        "legal_source_ids": [
+          "in-tpa-1882-s108"
+        ],
+        "confidence": "moderate",
+        "origin": "rule"
+      },
+      {
+        "observation_id": "bdf07d56-d7ce-40cc-a0f8-aefae5833e72",
+        "clause_id": "8946fc27-15db-47f9-a093-ba00f1902579",
+        "page_number": 2,
+        "category": "contractual_ambiguity",
+        "level": "medium",
+        "title": "Notice period is not clear",
+        "reason": "The passage does not clearly state how much advance notice is needed.",
+        "supporting_excerpt": "6. Termination\nEither party may terminate the tenancy before the end of the term by giving the\nother party reasonable written notice.",
+        "suggested_question": "How many days' written notice does each side need to give?",
+        "legal_source_ids": [
+          "in-tpa-1882-s106"
+        ],
+        "confidence": "moderate",
+        "origin": "rule"
+      },
+      {
+        "observation_id": "15d17958-3281-4c0c-80be-d89a79c4e372",
+        "clause_id": "4e7afc9b-cf30-4608-a6ea-e2643346a046",
+        "page_number": 2,
+        "category": "contractual_ambiguity",
+        "level": "medium",
+        "title": "Automatic renewal details are unclear",
+        "reason": "This passage mentions automatic renewal without clearly specifying both the renewed terms or period and how to opt out.",
+        "supporting_excerpt": "8. Renewal\nThe tenancy automatically renews unless a party opts out. The parties will discuss\nany change to rent when the term ends.",
+        "suggested_question": "What changes on renewal, and when and how can either side opt out?",
+        "legal_source_ids": [],
+        "confidence": "moderate",
+        "origin": "rule"
+      },
+      {
+        "observation_id": "4f3896dc-4608-47d6-b750-1558955b1483",
+        "clause_id": "6f1a3924-b0d8-4686-8fd9-136115ea80ee",
+        "page_number": 3,
+        "category": "commercial_concern",
+        "level": "high",
+        "title": "Broad liability wording",
+        "reason": "The wording covers a wide range of losses without a clear limit for cause or responsibility.",
+        "supporting_excerpt": "9. Liability\nThe tenant is liable for all losses, costs and claims connected to use of the\npremises, regardless of cause.",
+        "suggested_question": "Which losses are covered, and when does this responsibility apply?",
+        "legal_source_ids": [],
+        "confidence": "moderate",
+        "origin": "rule"
+      }
+    ],
+    "legal_source_ids": [
+      "in-tpa-1882-s106",
+      "in-tpa-1882-s108"
+    ],
+    "error_code": null
+  },
+  "clauses": [
+    {
+      "clause_id": "a0c4975c-6cd2-4127-94e9-9b768ed586e8",
+      "position": 1,
+      "title": "Agreement introduction",
+      "category": "other",
+      "page_start": 1,
+      "page_end": 1,
+      "offset_start": 0,
+      "offset_end": 125,
+      "original_text": "Sample Rental Agreement\nSynthetic agreement for demonstration only. No real people, properties or\nsignatures are represented.",
+      "explanations": {
+        "en": {
+          "plain_language": "This agreement is a fictional example. It does not describe real people, properties, or signatures.",
+          "key_points": [],
+          "uncertain": false
+        },
+        "hi": {
+          "plain_language": "यह समझौता एक काल्पनिक उदाहरण है। इसमें वास्तविक लोगों, संपत्तियों या हस्ताक्षरों का उल्लेख नहीं है।",
+          "key_points": [],
+          "uncertain": false
+        }
+      }
+    },
+    {
+      "clause_id": "95c8cff4-f92e-4392-9f33-832305b76d1d",
+      "position": 2,
+      "title": "Term and premises",
+      "category": "other",
+      "page_start": 1,
+      "page_end": 1,
+      "offset_start": 127,
+      "offset_end": 271,
+      "original_text": "1. Term and premises\nThe Example Landlord lets the Example Tenant occupy Demo Unit A for eleven months,\nfrom 1 January 2026 to 30 November 2026.",
+      "explanations": {
+        "en": {
+          "plain_language": "The Example Tenant can occupy Demo Unit A for eleven months, from 1 January 2026 through 30 November 2026.",
+          "key_points": [],
+          "uncertain": false
+        },
+        "hi": {
+          "plain_language": "Example Tenant, Demo Unit A में 1 जनवरी 2026 से 30 नवंबर 2026 तक, कुल ग्यारह महीने, रह सकता है।",
+          "key_points": [],
+          "uncertain": false
+        }
+      }
+    },
+    {
+      "clause_id": "1f6165d8-8e07-4e52-99b7-814de41e5e51",
+      "position": 3,
+      "title": "Monthly rent",
+      "category": "rent",
+      "page_start": 1,
+      "page_end": 1,
+      "offset_start": 273,
+      "offset_end": 407,
+      "original_text": "2. Monthly rent\nThe tenant must pay INR 12,000 in rent by the fifth day of each month. Water and\nelectricity charges are not included.",
+      "explanations": {
+        "en": {
+          "plain_language": "The tenant must pay INR 12,000 by the fifth day of every month. Water and electricity cost extra.",
+          "key_points": [],
+          "uncertain": false
+        },
+        "hi": {
+          "plain_language": "किरायेदार को हर महीने की पाँच तारीख तक INR 12,000 किराया देना है। पानी और बिजली का खर्च इसमें शामिल नहीं है।",
+          "key_points": [],
+          "uncertain": false
+        }
+      }
+    },
+    {
+      "clause_id": "5b004240-b850-43a3-a915-20b2b35e660c",
+      "position": 4,
+      "title": "Security deposit",
+      "category": "deposit",
+      "page_start": 1,
+      "page_end": 1,
+      "offset_start": 409,
+      "offset_end": 583,
+      "original_text": "3. Security deposit\nThe tenant pays a refundable security deposit of INR 24,000. The landlord will\nrefund the balance after handover, minus unpaid rent and documented damage.",
+      "explanations": {
+        "en": {
+          "plain_language": "The tenant pays a refundable deposit of INR 24,000. After handover, the landlord returns what is left after subtracting unpaid rent and documented damage. The clause does not give a refund deadline.",
+          "key_points": [],
+          "uncertain": false
+        },
+        "hi": {
+          "plain_language": "किरायेदार INR 24,000 की सुरक्षा राशि जमा करता है, जो वापस की जानी है। घर सौंपने के बाद मकान मालिक बकाया किराया और दर्ज नुकसान की रकम घटाकर बाकी राशि लौटाएगा। धारा में लौटाने की कोई समय-सीमा नहीं दी गई है।",
+          "key_points": [],
+          "uncertain": false
+        }
+      }
+    },
+    {
+      "clause_id": "eb7a656a-6492-4d9d-8fc7-643b37e2b9f4",
+      "position": 5,
+      "title": "Late payment penalty",
+      "category": "penalty",
+      "page_start": 1,
+      "page_end": 1,
+      "offset_start": 585,
+      "offset_end": 727,
+      "original_text": "4. Late payment penalty\nIf rent is late, the landlord may charge a reasonable late payment penalty. The\ntenant will be informed of the charge.",
+      "explanations": {
+        "en": {
+          "plain_language": "If rent is late, the landlord may charge a reasonable penalty. The tenant will be told about the charge. The clause does not specify the amount or calculation.",
+          "key_points": [],
+          "uncertain": false
+        },
+        "hi": {
+          "plain_language": "किराया देर से देने पर मकान मालिक उचित जुर्माना लगा सकता है। किरायेदार को लगाए गए जुर्माने की जानकारी दी जाएगी। धारा में जुर्माने की रकम या गणना का तरीका नहीं दिया गया है।",
+          "key_points": [],
+          "uncertain": false
+        }
+      }
+    },
+    {
+      "clause_id": "9d65eaec-6562-452b-b4fe-4e0c25dae800",
+      "position": 6,
+      "title": "Maintenance and repairs",
+      "category": "maintenance",
+      "page_start": 2,
+      "page_end": 2,
+      "offset_start": 729,
+      "offset_end": 886,
+      "original_text": "5. Maintenance and repairs\nRoutine maintenance and major repairs will be arranged as needed. The landlord and\ntenant will discuss the work from time to time.",
+      "explanations": {
+        "en": {
+          "plain_language": "Routine maintenance and major repairs will be arranged when needed, and both sides will discuss the work from time to time. The clause does not say who arranges it or pays for it.",
+          "key_points": [],
+          "uncertain": false
+        },
+        "hi": {
+          "plain_language": "ज़रूरत पड़ने पर सामान्य रखरखाव और बड़ी मरम्मत का इंतज़ाम किया जाएगा। मकान मालिक और किरायेदार काम पर समय-समय पर बात करेंगे। धारा यह नहीं बताती कि काम कौन करवाएगा या उसका खर्च कौन देगा।",
+          "key_points": [],
+          "uncertain": false
+        }
+      }
+    },
+    {
+      "clause_id": "8946fc27-15db-47f9-a093-ba00f1902579",
+      "position": 7,
+      "title": "Termination",
+      "category": "termination",
+      "page_start": 2,
+      "page_end": 2,
+      "offset_start": 888,
+      "offset_end": 1021,
+      "original_text": "6. Termination\nEither party may terminate the tenancy before the end of the term by giving the\nother party reasonable written notice.",
+      "explanations": {
+        "en": {
+          "plain_language": "Either side may end the tenancy early by giving the other side reasonable written notice. This clause does not say how far in advance notice must be given.",
+          "key_points": [],
+          "uncertain": false
+        },
+        "hi": {
+          "plain_language": "कोई भी पक्ष दूसरे पक्ष को उचित लिखित सूचना देकर किरायेदारी समय से पहले समाप्त कर सकता है। धारा में सूचना कितने दिन पहले देनी है, यह नहीं बताया गया है।",
+          "key_points": [],
+          "uncertain": false
+        }
+      }
+    },
+    {
+      "clause_id": "ff13eaf0-d403-4f13-a965-528100c16bda",
+      "position": 8,
+      "title": "Written notice",
+      "category": "notice",
+      "page_start": 2,
+      "page_end": 2,
+      "offset_start": 1023,
+      "offset_end": 1148,
+      "original_text": "7. Written notice\nWritten notice shall be given to the other party by hand delivery, with a dated\nacknowledgement of receipt.",
+      "explanations": {
+        "en": {
+          "plain_language": "Deliver written notice by hand to the other party and get a dated acknowledgement that they received it.",
+          "key_points": [],
+          "uncertain": false
+        },
+        "hi": {
+          "plain_language": "दूसरे पक्ष को लिखित सूचना हाथों-हाथ दें और उसके मिलने की तारीख वाली पावती लें।",
+          "key_points": [],
+          "uncertain": false
+        }
+      }
+    },
+    {
+      "clause_id": "4e7afc9b-cf30-4608-a6ea-e2643346a046",
+      "position": 9,
+      "title": "Renewal",
+      "category": "renewal",
+      "page_start": 2,
+      "page_end": 2,
+      "offset_start": 1150,
+      "offset_end": 1282,
+      "original_text": "8. Renewal\nThe tenancy automatically renews unless a party opts out. The parties will discuss\nany change to rent when the term ends.",
+      "explanations": {
+        "en": {
+          "plain_language": "The tenancy renews automatically unless one side opts out. Both sides will discuss any change to the rent when the term ends. This clause does not say when or how to opt out.",
+          "key_points": [],
+          "uncertain": false
+        },
+        "hi": {
+          "plain_language": "अगर कोई पक्ष मना नहीं करता तो किरायेदारी अपने आप बढ़ जाती है। अवधि खत्म होने पर दोनों पक्ष किराए में किसी भी बदलाव पर बात करेंगे। इस धारा में यह नहीं बताया गया है कि नवीनीकरण रोकने के लिए कब या कैसे मना करें।",
+          "key_points": [],
+          "uncertain": false
+        }
+      }
+    },
+    {
+      "clause_id": "6f1a3924-b0d8-4686-8fd9-136115ea80ee",
+      "position": 10,
+      "title": "Liability",
+      "category": "liability",
+      "page_start": 3,
+      "page_end": 3,
+      "offset_start": 1284,
+      "offset_end": 1405,
+      "original_text": "9. Liability\nThe tenant is liable for all losses, costs and claims connected to use of the\npremises, regardless of cause.",
+      "explanations": {
+        "en": {
+          "plain_language": "The clause assigns the tenant responsibility for all losses, costs and claims tied to use of the premises, no matter what caused them.",
+          "key_points": [],
+          "uncertain": false
+        },
+        "hi": {
+          "plain_language": "परिसर के इस्तेमाल से जुड़े सभी नुकसान, खर्च और दावों की ज़िम्मेदारी इस धारा में किरायेदार पर डाली गई है, चाहे उनका कारण कुछ भी हो।",
+          "key_points": [],
+          "uncertain": false
+        }
+      }
+    },
+    {
+      "clause_id": "8397f802-786f-4d2e-9703-c5674367332c",
+      "position": 11,
+      "title": "Dispute resolution",
+      "category": "dispute_resolution",
+      "page_start": 3,
+      "page_end": 3,
+      "offset_start": 1407,
+      "offset_end": 1543,
+      "original_text": "10. Dispute resolution\nIf a dispute arises, both parties will first try to resolve it through a\ndiscussion before considering mediation.",
+      "explanations": {
+        "en": {
+          "plain_language": "If there is a dispute, both sides will try to settle it by talking first. They may consider mediation after that.",
+          "key_points": [],
+          "uncertain": false
+        },
+        "hi": {
+          "plain_language": "विवाद होने पर दोनों पक्ष पहले बातचीत से उसे सुलझाने की कोशिश करेंगे। उसके बाद वे मध्यस्थता पर विचार कर सकते हैं।",
+          "key_points": [],
+          "uncertain": false
+        }
+      }
+    }
+  ],
+  "pages": [
+    {
+      "page_number": 1,
+      "text": "Sample Rental Agreement\nSynthetic agreement for demonstration only. No real people, properties or\nsignatures are represented.\n\n1. Term and premises\nThe Example Landlord lets the Example Tenant occupy Demo Unit A for eleven months,\nfrom 1 January 2026 to 30 November 2026.\n\n2. Monthly rent\nThe tenant must pay INR 12,000 in rent by the fifth day of each month. Water and\nelectricity charges are not included.\n\n3. Security deposit\nThe tenant pays a refundable security deposit of INR 24,000. The landlord will\nrefund the balance after handover, minus unpaid rent and documented damage.\n\n4. Late payment penalty\nIf rent is late, the landlord may charge a reasonable late payment penalty. The\ntenant will be informed of the charge.",
+      "extraction_method": "native_pdf",
+      "quality": "good",
+      "ocr_confidence": null
+    },
+    {
+      "page_number": 2,
+      "text": "5. Maintenance and repairs\nRoutine maintenance and major repairs will be arranged as needed. The landlord and\ntenant will discuss the work from time to time.\n\n6. Termination\nEither party may terminate the tenancy before the end of the term by giving the\nother party reasonable written notice.\n\n7. Written notice\nWritten notice shall be given to the other party by hand delivery, with a dated\nacknowledgement of receipt.\n\n8. Renewal\nThe tenancy automatically renews unless a party opts out. The parties will discuss\nany change to rent when the term ends.",
+      "extraction_method": "native_pdf",
+      "quality": "good",
+      "ocr_confidence": null
+    },
+    {
+      "page_number": 3,
+      "text": "9. Liability\nThe tenant is liable for all losses, costs and claims connected to use of the\npremises, regardless of cause.\n\n10. Dispute resolution\nIf a dispute arises, both parties will first try to resolve it through a\ndiscussion before considering mediation.",
+      "extraction_method": "native_pdf",
+      "quality": "good",
+      "ocr_confidence": null
+    }
+  ],
+  "examples": [
+    {
+      "topic": "deposit",
+      "questions": {
+        "en": "When is my deposit returned?",
+        "hi": "मेरी जमा राशि कब वापस होगी?"
+      },
+      "answers": {
+        "en": {
+          "session_id": "82ce0431-5f85-4552-b1f2-4f3c585350cb",
+          "message_id": "74e8a3cd-1035-4747-821d-104258c2c8bd",
+          "analysis_id": "b877b1db-e978-4fef-b73b-226812304f59",
+          "answer": "The tenant pays a refundable deposit of INR 24,000. After handover, the landlord returns what is left after subtracting unpaid rent and documented damage. The clause does not give a refund deadline.",
+          "insufficient_evidence": true,
+          "citations": [
+            {
+              "type": "document_clause",
+              "clause_id": "5b004240-b850-43a3-a915-20b2b35e660c",
+              "page_number": 1,
+              "source_id": null,
+              "excerpt": "3. Security deposit\nThe tenant pays a refundable security deposit of INR 24,000. The landlord will\nrefund the balance after handover, minus unpaid rent and documented damage."
+            }
+          ]
+        },
+        "hi": {
+          "session_id": "064dd739-93fd-45e3-9e27-308ddfa3a240",
+          "message_id": "92bec21e-407c-4269-be99-827c64c55553",
+          "analysis_id": "b877b1db-e978-4fef-b73b-226812304f59",
+          "answer": "किरायेदार INR 24,000 की सुरक्षा राशि जमा करता है, जो वापस की जानी है। घर सौंपने के बाद मकान मालिक बकाया किराया और दर्ज नुकसान की रकम घटाकर बाकी राशि लौटाएगा। धारा में लौटाने की कोई समय-सीमा नहीं दी गई है।",
+          "insufficient_evidence": true,
+          "citations": [
+            {
+              "type": "document_clause",
+              "clause_id": "5b004240-b850-43a3-a915-20b2b35e660c",
+              "page_number": 1,
+              "source_id": null,
+              "excerpt": "3. Security deposit\nThe tenant pays a refundable security deposit of INR 24,000. The landlord will\nrefund the balance after handover, minus unpaid rent and documented damage."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "topic": "maintenance",
+      "questions": {
+        "en": "Who pays for repairs?",
+        "hi": "मरम्मत का खर्च कौन देगा?"
+      },
+      "answers": {
+        "en": {
+          "session_id": "bd409df5-3f43-4bb2-90f2-879a0607b015",
+          "message_id": "39da8faa-bc5e-4473-a4e3-ab146870e73f",
+          "analysis_id": "b877b1db-e978-4fef-b73b-226812304f59",
+          "answer": "Routine maintenance and major repairs will be arranged when needed, and both sides will discuss the work from time to time. The clause does not say who arranges it or pays for it.",
+          "insufficient_evidence": true,
+          "citations": [
+            {
+              "type": "document_clause",
+              "clause_id": "9d65eaec-6562-452b-b4fe-4e0c25dae800",
+              "page_number": 2,
+              "source_id": null,
+              "excerpt": "5. Maintenance and repairs\nRoutine maintenance and major repairs will be arranged as needed. The landlord and\ntenant will discuss the work from time to time."
+            }
+          ]
+        },
+        "hi": {
+          "session_id": "b53e0e93-b43a-4586-ad7e-f13d15656a8c",
+          "message_id": "0e8ec969-94ce-42e4-966f-1d639d450d8c",
+          "analysis_id": "b877b1db-e978-4fef-b73b-226812304f59",
+          "answer": "ज़रूरत पड़ने पर सामान्य रखरखाव और बड़ी मरम्मत का इंतज़ाम किया जाएगा। मकान मालिक और किरायेदार काम पर समय-समय पर बात करेंगे। धारा यह नहीं बताती कि काम कौन करवाएगा या उसका खर्च कौन देगा।",
+          "insufficient_evidence": true,
+          "citations": [
+            {
+              "type": "document_clause",
+              "clause_id": "9d65eaec-6562-452b-b4fe-4e0c25dae800",
+              "page_number": 2,
+              "source_id": null,
+              "excerpt": "5. Maintenance and repairs\nRoutine maintenance and major repairs will be arranged as needed. The landlord and\ntenant will discuss the work from time to time."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "topic": "notice",
+      "questions": {
+        "en": "What notice is needed to end the tenancy?",
+        "hi": "किरायेदारी समाप्त करने के लिए कितना नोटिस चाहिए?"
+      },
+      "answers": {
+        "en": {
+          "session_id": "e6b22500-452e-4ce5-82a3-5a973b0d1617",
+          "message_id": "d5d6f301-2588-461e-9f6d-9c4c81246722",
+          "analysis_id": "b877b1db-e978-4fef-b73b-226812304f59",
+          "answer": "Either side may end the tenancy early by giving the other side reasonable written notice. This clause does not say how far in advance notice must be given.",
+          "insufficient_evidence": true,
+          "citations": [
+            {
+              "type": "document_clause",
+              "clause_id": "8946fc27-15db-47f9-a093-ba00f1902579",
+              "page_number": 2,
+              "source_id": null,
+              "excerpt": "6. Termination\nEither party may terminate the tenancy before the end of the term by giving the\nother party reasonable written notice."
+            }
+          ]
+        },
+        "hi": {
+          "session_id": "fd939845-d64e-4613-b30e-618799872051",
+          "message_id": "91b25065-12e1-48eb-ab69-55505362e302",
+          "analysis_id": "b877b1db-e978-4fef-b73b-226812304f59",
+          "answer": "कोई भी पक्ष दूसरे पक्ष को उचित लिखित सूचना देकर किरायेदारी समय से पहले समाप्त कर सकता है। धारा में सूचना कितने दिन पहले देनी है, यह नहीं बताया गया है।",
+          "insufficient_evidence": true,
+          "citations": [
+            {
+              "type": "document_clause",
+              "clause_id": "8946fc27-15db-47f9-a093-ba00f1902579",
+              "page_number": 2,
+              "source_id": null,
+              "excerpt": "6. Termination\nEither party may terminate the tenancy before the end of the term by giving the\nother party reasonable written notice."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "sources": [
+    {
+      "source_id": "in-tpa-1882-s106",
+      "title": "The Transfer of Property Act, 1882",
+      "publisher": "India Code · Government of India",
+      "url": "https://www.indiacode.nic.in/handle/123456789/2338",
+      "jurisdiction": "IN",
+      "document_type": "rental_agreement",
+      "provision": "Section 106",
+      "version_metadata": {
+        "act_number": "4 of 1882",
+        "pdf_pages": "38",
+        "snapshot_date": "2026-02-11",
+        "archive_url": "https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=38"
+      },
+      "overview": "Section 106 describes default lease duration and termination notice rules in the absence of a contract, local law, or usage to the contrary. It distinguishes leases for agricultural or manufacturing purposes from other leases and addresses notice requirements. It should not be used to infer which notice period applies to a particular agreement."
+    },
+    {
+      "source_id": "in-tpa-1882-s108",
+      "title": "The Transfer of Property Act, 1882",
+      "publisher": "India Code · Government of India",
+      "url": "https://www.indiacode.nic.in/handle/123456789/2338",
+      "jurisdiction": "IN",
+      "document_type": "rental_agreement",
+      "provision": "Section 108",
+      "version_metadata": {
+        "act_number": "4 of 1882",
+        "pdf_pages": "38–40",
+        "snapshot_date": "2026-02-11",
+        "archive_url": "https://web.archive.org/web/20260211093104id_/https://www.indiacode.nic.in/bitstream/123456789/2338/1/A1882-04.pdf#page=38"
+      },
+      "overview": "Section 108 sets out certain default rights and liabilities of a lessor and lessee, absent a contract or local usage to the contrary. Among other topics it addresses repairs that the lessor is already bound to make, care of property, and possession at the end of the lease."
+    }
+  ]
+}

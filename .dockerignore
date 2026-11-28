@@ -1,0 +1,9 @@
+.git
+.env*
+**/__pycache__
+.venv
+storage
+frontend
+tests
+docs
+sample_docs

@@ -1,6 +1,6 @@
 # Legal Lite — System Architecture
 
-**Status:** Hackathon implementation baseline  
+**Status:** Implemented, single-instance MVP. See [evaluation](docs/EVALUATION.md) and [deployment checks](docs/DEPLOYMENT.md).  
 **Initial document type:** Indian rental agreements  
 **Languages:** English and Hindi  
 **Inference:** Local-first hybrid; cloud only with explicit consent
@@ -21,30 +21,33 @@
 - Replacing a lawyer, registrar, tax professional, or government portal.
 - Supporting every Indian language or every document type.
 - Fine-tuning a foundation model during the hackathon.
+- Comparing versions, determining state-specific applicability, or guaranteeing analysis of arbitrary layouts and scans.
 
 ## 2. High-level architecture
 
 ```mermaid
 flowchart TB
   USER[User] --> WEB[Next.js + TypeScript]
-  WEB -->|HTTPS / JSON| API[FastAPI]
+  WEB -->|Same-origin proxy / HTTPS in production| API[FastAPI]
   API --> AUTH[Authentication and authorization]
   API --> DOC[Document service]
-  DOC --> STORE[(Private object/file storage)]
+  DOC --> STORE[(Private filesystem volume)]
   DOC --> PARSE[Parser and OCR pipeline]
   PARSE --> PAGES[(Document pages)]
   PAGES --> CLAUSE[Clause segmentation]
   CLAUSE --> ANALYSIS[Analysis orchestrator]
   ANALYSIS --> ROUTER[Model router]
   ROUTER --> LOCAL[Ollama local model]
-  ROUTER -. explicit consent only .-> CLOUD[Cloud model provider]
+  ROUTER -. allowlisted terms after explicit consent .-> CLOUD[OpenAI]
   ANALYSIS --> RISK[Deterministic + AI observations]
   ANALYSIS --> RETRIEVE[RAG retrieval]
   RETRIEVE --> VECTORS[(PostgreSQL + pgvector)]
   ANALYSIS --> DB[(PostgreSQL)]
   API --> CHAT[Document-grounded chat]
   CHAT --> RETRIEVE
+  CHAT --> LOCAL
   API --> REPORT[ReportLab PDF generator]
+  REPORT --> STORE
 ```
 
 ## 3. Technology choices
@@ -52,17 +55,17 @@ flowchart TB
 | Concern | Baseline | Notes |
 |---|---|---|
 | Web UI | Next.js, TypeScript | Responsive document workspace |
-| UI styling | Tailwind CSS, shadcn/ui | Accessible components |
+| UI styling | Tailwind CSS, CSS, native dialog | Responsive layouts, semantic controls and keyboard focus |
 | API | FastAPI, Pydantic | Typed request/response validation |
-| Database | PostgreSQL | Metadata, users, analysis, chat |
+| Database | SQLAlchemy, Alembic, PostgreSQL | Metadata, users, analysis, chat; SQLite for development |
 | Vector search | pgvector | Legal-source chunks and embeddings |
 | PDF extraction | PyMuPDF | Page-level text and metadata |
-| DOCX extraction | python-docx / Docling | Paragraphs and tables |
-| OCR | PaddleOCR | Fallback for scanned/low-text pages |
-| Local inference | Ollama + evaluated Qwen instruct model | Default route |
-| Embeddings | BGE-M3 or benchmarked multilingual model | English/Hindi retrieval |
-| PDF report | ReportLab | Server-side report generation |
-| Runtime | Docker Compose | Reproducible development |
+| DOCX extraction | python-docx | Paragraphs and tables, with logical pages at explicit breaks |
+| OCR | Tesseract (English/Hindi); opt-in PaddleOCR adapter | Fallback for scanned/low-text PDF pages |
+| Local inference | Ollama with configurable Qwen instruct model | Structured generation; conservative offline fallback |
+| Embeddings | BGE-M3 via Ollama | Optional 1,024-dimension vectors; English/Hindi keyword fallback |
+| PDF report | ReportLab with HarfBuzz and Noto Sans | Private, expiring bilingual report |
+| Runtime | Docker Compose; Caddy for HTTPS | Single API process and named volumes |
 
 Keep parser, model, embedding, storage, and report providers behind small interfaces so the team can replace implementations without changing API contracts.
 
@@ -77,6 +80,7 @@ Keep parser, model, embedding, storage, and report providers behind small interf
 - Attention panel with evidence excerpt and suggested question.
 - Document-specific chat with navigable citations.
 - Report generation and authorized download.
+- Signed-out sample rendered from a bundled synthetic fixture. The sample can be opened without the API or Ollama; its prepared chat is limited to three questions.
 
 ### 4.2 API and application layer
 - Authenticate users and enforce resource ownership.
@@ -85,14 +89,16 @@ Keep parser, model, embedding, storage, and report providers behind small interf
 - Return stable, versioned response schemas.
 - Avoid placing document contents in logs.
 
+Upload extraction, analysis and report generation are in-process FastAPI background tasks. Their status lives in the database so the UI can poll and reload. A bounded semaphore limits costly work and the API rejects new jobs when full. On restart, unfinished jobs are marked `JOB_INTERRUPTED`; a new upload, analysis, or export can be started. There is no durable job queue or shared rate limiter. Run one worker and one API replica with these storage semantics.
+
 ### 4.3 Document pipeline
-1. Validate extension, MIME type, file signature, size and page count.
-2. Store original in private storage under a generated identifier.
+1. Validate extension, MIME type, file signature, size and PDF page count; bound DOCX expansion before parsing.
+2. Store original bytes privately under a generated identifier. They are not served back as a downloadable original. PDF previews are authorized PNGs rendered with annotations disabled.
 3. Extract PDF text page by page; extract DOCX paragraphs/tables.
 4. Detect pages with insufficient native text.
-5. Apply OCR only where needed; mark OCR-derived text and confidence.
+5. Apply OCR only where needed; retain native and OCR data separately and expose OCR provenance and confidence.
 6. Persist page text, extraction method, quality and page number.
-7. Segment clauses while preserving exact text, offsets and page references.
+7. Segment clauses while preserving exact extraction spans, Unicode offsets, and 1-based page references. Document layout and OCR can affect the stored text; do not substitute it for the original agreement.
 
 ### 4.4 Analysis orchestrator
 - Classify clauses into a controlled taxonomy.
@@ -100,7 +106,7 @@ Keep parser, model, embedding, storage, and report providers behind small interf
 - Run deterministic checks for known ambiguity patterns.
 - Ask the model for additional evidence-linked observations.
 - Validate every clause ID and quoted excerpt against stored source text.
-- Save model/provider/version and analysis status.
+- Save model/provider, prompt version when used, options (including cloud consent), creation/completion time and fallback status.
 
 ## 5. Hybrid model routing and privacy
 
@@ -118,15 +124,9 @@ flowchart TD
   X --> V
 ```
 
-Requirements:
-- Never silently send documents to cloud after a local timeout/failure.
-- Show which provider is being used before cloud processing.
-- Minimize data sent; redact where feasible and safe.
-- Do not send more pages/clauses than required.
-- Record provider, model identifier, time and consent state, not raw document text.
-- Handle provider errors without leaking content.
-
-Define a common model adapter such as `generate_structured(prompt, schema, options)`. Provider-specific SDKs must remain inside adapters.
+- Local analysis uses scoped clause text, Pydantic/JSON schema, exact evidence checks and numeric checks. Unusable structured output is retried once. Disabled, exhausted or failing local models leave the original text, deterministic checks and explicitly unavailable explanations (except for known, authored sample passages).
+- The cloud path must be enabled by the operator and selected/confirmed for each analysis. The request has languages, category, and allowlisted English terms from a short clause prefix. The rest is replaced or omitted. No raw files, account/document IDs, chat, or original amounts are intentionally sent; residual term patterns may still reveal context. Redaction is not a general PII detector. Cloud output is marked uncertain and used only for explanations, not observations.
+- Chat and standalone translation never call OpenAI. There is no automatic switch between providers. No model can execute tools or external actions from a prompt; prompt isolation and output checks still cannot guarantee semantic correctness.
 
 ## 6. Clause and risk model
 
@@ -160,56 +160,50 @@ These are review prompts, not legal verdicts. A missing clause is an ambiguity t
 ## 7. Retrieval-augmented generation (RAG)
 
 ### Source policy
-Prefer official, authoritative sources:
-- India Code
-- Legislative Department
-- Central Board of Indirect Taxes and Customs (CBIC)
-- GST Portal
-
-Only ingest sources relevant to the selected document type and jurisdiction. Verify URLs and source versions.
+Only five provisions of the central Transfer of Property Act, 1882 are included. The overviews and PDF page ranges were checked against an [archived India Code snapshot](docs/SOURCES.md). No state tenancy laws, stamp-duty schedules, court rulings, effective-date determinations, GST material, or general web search are included. Results are contextual background, not a determination of which law applies.
 
 ### Metadata per source/chunk
 - source ID, title and canonical URL;
 - publisher/authority;
 - jurisdiction and document type;
 - act/rule/section/provision identifier;
-- publication/version/effective-date metadata when verified;
-- chunk text and embedding model/version.
+- act number, archive capture date, archived link and PDF pages;
+- curated overview, English/Hindi keywords and embedding model tag when stored.
 
 ### Retrieval flow
 1. Build a query from the user's question and relevant clause context.
 2. Apply jurisdiction/document-type filters.
-3. Retrieve vector matches; optionally combine keyword search.
+3. Match curated English/Hindi keywords. Chat can also query pgvector for the configured local embedding model, if it has been populated; the resulting similarity score is combined with keyword hits. Analysis observations currently use keyword retrieval. SQLite and unavailable embeddings fall back to keywords.
 4. Return source chunks with stable IDs and provision metadata.
-5. Pass only retrieved context to the model.
-6. Validate that returned citations refer to retrieved source IDs.
+5. Pass only selected clauses and sources to the local model, with a previous same-session question for limited follow-ups.
+6. Validate that returned citations refer to retrieved IDs with a verbatim quote. Model and deterministic citations refer to a page or a curated legal overview, not to an arbitrary URL or a legal conclusion.
 7. If evidence is insufficient, say so rather than inventing an answer.
 
 Do not fine-tune for the hackathon MVP. Start with retrieval, constrained prompts, structured validation and a small reviewed evaluation set.
 
-## 8. Data model (initial)
+## 8. Data model
 
 | Table | Important fields |
 |---|---|
-| users | id, email, password_hash/auth_subject, created_at |
-| documents | id, owner_id, filename, storage_key, mime_type, status, created_at |
-| document_pages | id, document_id, page_number, text, extraction_method, quality |
-| clauses | id, document_id, page_start, page_end, category, original_text, offsets |
-| analyses | id, document_id, status, model_provider, model_name, language, created_at |
-| clause_explanations | id, analysis_id, clause_id, language, explanation, key_points |
-| risk_observations | id, analysis_id, clause_id, category, level, excerpt, reason, suggested_question |
+| users, auth_sessions | email, Argon2id password hash; hashed opaque session token with expiry |
+| documents | id, owner_id, filename, kind, MIME, status, created_at, page count; file path is derived from id |
+| document_pages | document_id, page_number, text, extraction method, quality, native/OCR text and confidence |
+| analyses | id, document_id, status, model/provider, options, summary, timestamps |
+| clauses | id, analysis_id, order, page range, category, original_text, offsets, explanations by language (JSON) |
+| observations | id, clause_id, evidence and metadata (JSON) |
 | legal_sources | id, title, url, publisher, jurisdiction, version_metadata |
-| legal_chunks | id, source_id, provision, content, embedding, embedding_model |
+| legal_chunks | id, source_id, content, keywords, embedding, embedding_model |
 | chat_sessions | id, owner_id, document_id, created_at |
 | chat_messages | id, session_id, role, content, citations, created_at |
-| reports | id, document_id, analysis_id, storage_key, created_at |
+| reports | id, analysis_id, status, created_at, expires_at; file path is derived from ids |
 
-Use UUIDs, foreign keys, indexes, created/updated timestamps and ownership checks. Store embeddings with a model/version identifier.
+Private records use UUIDs and cascading foreign keys; provision IDs are stable strings. Document deletion removes derived database records and stages file removal. Startup reconciles interrupted removals. There is no automatic document retention cutoff; sessions and report files expire and are cleaned periodically.
 
 ## 9. Security and privacy controls
 
-- Private object storage; never expose storage keys as public URLs.
+- Private filesystem volume; never expose original files or report paths as public URLs.
 - Enforce owner checks for document, analysis, chat and report resources.
+- Use HttpOnly, SameSite=Lax, host-only session cookies; require Secure cookies and HTTPS origins in production. Check browser origins on state changes, and use same-origin calls by default.
 - Validate file signatures; do not trust filename or browser MIME alone.
 - Set upload/page limits and processing timeouts.
 - Sanitize filenames and use generated storage names.
@@ -217,22 +211,22 @@ Use UUIDs, foreign keys, indexes, created/updated timestamps and ownership check
 - Avoid raw prompt/document logging.
 - Provide document deletion with file and derived-data cleanup.
 - Use synthetic documents in tests, screenshots and demos.
-- Rate-limit expensive model and OCR operations.
+- Rate-limit expensive model and OCR operations and set no-store on API responses.
 - Escape document text in UI; treat uploaded content as untrusted input.
 
 ## 10. Deployment
 
-Local development should use Docker Compose for API, database and frontend where practical. Ollama may run on the host or a dedicated private service. Do not expose Ollama publicly.
+Local development works with direct SQLite/API processes or Docker Compose with PostgreSQL. The optional HTTPS overlay exposes only Caddy. Ollama may run as a private Compose service or on a dedicated private host. Do not expose Ollama publicly.
 
 Required environment groups:
 - database connection;
 - private storage path/provider;
-- authentication/session secrets;
+- session expiry and cookie settings;
 - local model endpoint and model identifier;
 - optional cloud provider key (only if enabled);
 - CORS and allowed origins.
 
-Add health checks, structured logs without sensitive content, request IDs, error monitoring and database migrations.
+Database migrations run before the container API starts. Basic health checks and request IDs are implemented; configure operational monitoring and backups on the target host. See the [deployment guide](docs/DEPLOYMENT.md).
 
 ## 11. Evaluation and acceptance criteria
 
@@ -258,3 +252,5 @@ MVP acceptance:
 ## 12. Known limitations
 
 Scanned handwriting, poor scans, unusual formatting, ambiguous drafting and legal changes may reduce reliability. Always show uncertainty and source text. The system must not claim legal validity, legal compliance, or professional advice.
+
+Reports, original bytes, and database records are not encrypted by the application at rest; use operator-managed disk/backup encryption and restricted host access. There is no verified production roll-out or independent legal/Hindi review. See the [evaluation checklist](docs/EVALUATION.md) before any real document pilot.
