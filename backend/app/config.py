@@ -39,8 +39,9 @@ class Settings(BaseSettings):
     vector_retrieval_enabled: bool = True
 
     cloud_inference_enabled: bool = False
+    cloud_provider: Literal["gemini", "groq", "openai"] = "gemini"
     cloud_provider_api_key: SecretStr = SecretStr("")
-    cloud_model: str = "gpt-4.1-mini"
+    cloud_model: str = ""
     report_font_dir: Path | None = Path(__file__).resolve().parent / "data" / "fonts"
 
     vercel_env: Literal["development", "preview", "production"] | None = None
@@ -92,6 +93,10 @@ class Settings(BaseSettings):
     @property
     def cloud_available(self) -> bool:
         return self.cloud_inference_enabled and bool(self.cloud_provider_api_key.get_secret_value())
+
+    @property
+    def cloud_display_name(self) -> str:
+        return {"gemini": "Google Gemini", "groq": "Groq", "openai": "OpenAI"}[self.cloud_provider]
 
     @model_validator(mode="after")
     def validate_production(self):
