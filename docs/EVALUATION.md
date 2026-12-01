@@ -45,6 +45,7 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 npm --prefix frontend run test:e2e
 | [`tests/test_extraction.py`](../tests/test_extraction.py) | PDF and DOCX extraction, page boundaries, OCR, encrypted or malformed files, and quality signals |
 | [`tests/test_intelligence.py`](../tests/test_intelligence.py) | Clause classification, explanations, retrieval, citation validation, and fallback behavior |
 | [`tests/test_workflow.py`](../tests/test_workflow.py) | Authentication, ownership, upload, analysis, chat, reports, deletion, and Blob cleanup |
+| [`tests/test_cloud_fallback.py`](../tests/test_cloud_fallback.py) | Explicit cloud consent, missing provider configuration, and rules fallback after provider failure |
 | [`tests/test_postgres.py`](../tests/test_postgres.py) | Migrations, pgvector retrieval, multi-instance startup and recovery, and late report writes |
 | [`frontend/e2e/workspace.spec.ts`](../frontend/e2e/workspace.spec.ts) | Landing, offline sample, private workflow, session recovery, mobile layout, and theme persistence |
 
