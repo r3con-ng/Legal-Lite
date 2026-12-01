@@ -79,7 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/capabilities", response_model=Envelope[Capabilities], tags=["Configuration"])
     def capabilities(request: Request):
         return ok(request, Capabilities(max_upload_mb=config.upload_limit_mb, max_document_pages=config.max_document_pages,
-                  cloud_available=config.cloud_available, cloud_display_name="OpenAI" if config.cloud_available else None))
+                  cloud_available=config.cloud_available, cloud_display_name=config.cloud_display_name if config.cloud_available else None))
 
     for router in (auth.router, documents.router, reviews.router, chat.router):
         app.include_router(router, prefix="/api/v1", responses={422: {"model": ErrorEnvelope}})
