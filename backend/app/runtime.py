@@ -33,7 +33,7 @@ from .db import (
 )
 from .extraction import DocumentError, Page, extract
 from .intelligence import analyze_pages
-from .models import ModelUnavailable, Ollama, OpenAI
+from .models import ModelUnavailable, Ollama, CloudProvider
 from .reports import create_pdf
 from .schemas import AnalysisInfo, AnalyzeRequest, ClauseInfo, ObservationInfo, ReportInfo
 from .sources import retrieve_legal, seed_sources, source_info
@@ -81,7 +81,7 @@ class Runtime:
         self.storage = Storage(settings.upload_dir)
         self.ollama = Ollama(settings)
         self.local = self.ollama if settings.ollama_enabled else None
-        self.cloud = OpenAI(settings) if settings.cloud_available else None
+        self.cloud = CloudProvider(settings) if settings.cloud_available else None
         self.lock = threading.RLock()
         self.gate = threading.BoundedSemaphore(settings.job_slots)
         self.rate = RateLimiter()
