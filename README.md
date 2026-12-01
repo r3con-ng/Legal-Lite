@@ -122,6 +122,7 @@ Do not commit real credentials. Production deployments require PostgreSQL with p
 - [System architecture](docs/ARCHITECTURE.md)
 - [API specification](docs/API.md)
 - [Deployment and operations](docs/DEPLOYMENT.md)
+- [AI providers and zero-cost modes](docs/AI_PROVIDERS.md)
 - [Testing and evaluation](docs/EVALUATION.md)
 - [Legal-source register](docs/SOURCES.md)
 - [Demo walkthrough](docs/DEMO.md)
