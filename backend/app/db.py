@@ -20,6 +20,9 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+# Serialize migrations and corpus initialization across API instances sharing a database.
+SCHEMA_LOCK_SQL = "SELECT pg_advisory_xact_lock(62359601397)"
+
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
@@ -171,6 +174,12 @@ class Report(Base):
     error_code: Mapped[str | None] = mapped_column(String(50))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class PendingBlobDeletion(Base):
+    __tablename__ = "pending_blob_deletions"
+    path: Mapped[str] = mapped_column(String(200), primary_key=True)
+    retry_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
 def make_engine(database_url: str):

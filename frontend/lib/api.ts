@@ -146,13 +146,17 @@ export interface DemoFixture {
 }
 
 const base = "/api/v1";
+export const sessionExpiredEvent = "legal-lite:session-expired";
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly code: string) { super(message); }
 }
 
-function readError(body: unknown, status: number): ApiError {
+function readError(body: unknown, status: number, notifySession = true): ApiError {
   const error = (body as { error?: { code?: string; message?: string } } | undefined)?.error;
+  if (notifySession && status === 401 && error?.code === "AUTH_REQUIRED" && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(sessionExpiredEvent));
+  }
   const message = status === 413 ? "This upload is too large." : status === 401 ? "Sign in to continue." :
     status >= 500 ? "The service is unavailable. Check your connection and try again." : "The request could not be completed.";
   return new ApiError(error?.message || message, status, error?.code || "REQUEST_FAILED");
@@ -165,7 +169,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   });
   if (result.status === 204) return undefined as T;
   const json = await result.json().catch(() => undefined);
-  if (!result.ok || !json || !("data" in json)) throw readError(json, result.status);
+  if (!result.ok || !json || typeof json !== "object" || !("data" in json)) {
+    throw readError(json, result.status, path !== "/auth/me");
+  }
   return json.data as T;
 }
 
@@ -267,7 +273,7 @@ export const jobErrors: Record<string, string> = {
   EXTRACTED_TEXT_LIMIT: "There is too much text in this agreement to process at once.",
   EXTRACTION_TIMEOUT: "Extraction timed out. Try a smaller file or a clearer scan.",
   INVALID_DOCX: "The Word document could not be read. Try exporting it to PDF.",
-  JOB_INTERRUPTED: "The service restarted while this was processing. You can try again.",
+  JOB_INTERRUPTED: "The service stopped processing before this finished. You can try again.",
   MODEL_UNAVAILABLE: "The selected model was unavailable. Nothing was sent to another provider. Try local analysis or retry later.",
   REPORT_FAILED: "The report could not be generated. Please try again.",
 };

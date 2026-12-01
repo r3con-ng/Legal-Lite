@@ -29,6 +29,17 @@ def test_docx_paragraphs_tables_and_logical_breaks(settings):
         docx_pages(data.getvalue(), settings.model_copy(update={"max_document_pages": 1}))
 
 
+def test_docx_merged_cells_and_trailing_break_do_not_duplicate_text_or_pages(settings):
+    doc = Document()
+    table = doc.add_table(rows=2, cols=2)
+    table.cell(0, 0).merge(table.cell(1, 1)).text = "Repairs are the landlord's responsibility."
+    doc.add_page_break()
+    data = io.BytesIO()
+    doc.save(data)
+    pages = docx_pages(data.getvalue(), settings.model_copy(update={"max_document_pages": 1}))
+    assert [page.text for page in pages] == ["Repairs are the landlord's responsibility."]
+
+
 def test_rotated_native_multiple_columns_and_blank_page(settings):
     with pymupdf.open() as pdf:
         a = pdf.new_page()

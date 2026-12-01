@@ -1,10 +1,12 @@
 from datetime import timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pymupdf
 from conftest import API, PASSWORD, SAMPLE, data, expect_error, register, review, upload
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
+from vercel.blob import sync as blob
 
 from backend.app.auth import COOKIE
 from backend.app.db import (
@@ -16,6 +18,7 @@ from backend.app.db import (
     Document,
     DocumentPage,
     Observation,
+    PendingBlobDeletion,
     Report,
     User,
     utcnow,
@@ -184,3 +187,58 @@ def test_report_expiry_and_cleanup(client, app):
     rt.maintenance()
     assert not rt.storage.report(doc, key).exists()
     assert data(client.post(f"{path}/reports"), 202)["report_id"] != key
+
+
+def test_private_blob_deletion_survives_provider_failure(app, monkeypatch):
+    objects = {}
+    unavailable = True
+
+    def put(path, content, *, access, **_):
+        assert access == "private"
+        objects[path] = content
+
+    def read(path, *, access):
+        assert access == "private"
+        return SimpleNamespace(body=objects[path])
+
+    def delete(paths):
+        if unavailable:
+            raise OSError("Synthetic provider outage")
+        for path in [paths] if isinstance(paths, str) else paths:
+            objects.pop(path, None)
+
+    monkeypatch.setenv("BLOB_READ_WRITE_TOKEN", "synthetic-only")
+    monkeypatch.setattr(blob, "put_blob", put)
+    monkeypatch.setattr(blob, "get_blob", read)
+    monkeypatch.setattr(blob, "delete_blob", delete)
+    monkeypatch.setattr(blob, "query_blobs", lambda *, prefix: [
+        SimpleNamespace(pathname=path) for path in objects if path.startswith(prefix)
+    ])
+
+    with TestClient(app) as client:
+        register(client)
+        identifier = upload(client)["document_id"]
+        analysis_path, _ = review(client, identifier)
+        key = data(client.post(f"{analysis_path}/reports"), 202)["report_id"]
+        assert len(objects) == 2
+        rt = app.state.runtime
+        with rt.db.begin() as db:
+            db.get(Report, key).expires_at = utcnow() - timedelta(seconds=1)
+        rt.maintenance()
+        expect_error(client.get(f"{API}/reports/{key}/download"), 404, "NOT_FOUND")
+        assert client.delete(f"{API}/documents/{identifier}").status_code == 204
+        expect_error(client.get(f"{API}/documents/{identifier}"), 404, "NOT_FOUND")
+        assert len(objects) == 2
+        with rt.db.begin() as db:
+            pending = db.scalars(select(PendingBlobDeletion)).all()
+            assert {item.path for item in pending} == {
+                f"documents/{identifier}/", rt.storage.report(identifier, key),
+            }
+            for item in pending:
+                item.retry_at = utcnow() - timedelta(seconds=1)
+
+    unavailable = False
+    with TestClient(app):
+        assert not objects
+        with app.state.runtime.db() as db:
+            assert not db.scalars(select(PendingBlobDeletion)).all()

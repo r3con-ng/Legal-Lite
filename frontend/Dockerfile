@@ -4,8 +4,6 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-ARG BACKEND_URL=http://backend:8000
-ENV BACKEND_URL=${BACKEND_URL}
 RUN npm run build
 
 FROM node:22-bookworm-slim AS runtime

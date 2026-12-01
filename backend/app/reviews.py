@@ -39,7 +39,7 @@ def start_analysis(document_id: UUID, data: AnalyzeRequest, request: Request, ru
                    background: BackgroundTasks):
     runtime.rate.check("analyze", owner.id, 8)
     with runtime.lock, runtime.db() as db:
-        doc = require_document(db, document_id, owner.id)
+        doc = require_document(db, document_id, owner.id, lock=True)
         if doc.status != "ready":
             raise APIError("DOCUMENT_NOT_READY")
         if data.inference.provider == "cloud":
@@ -110,7 +110,7 @@ def translate(data: TranslationRequest, request: Request, runtime: RT, owner: Ow
 def start_report(analysis_id: UUID, request: Request, runtime: RT, owner: Owner, background: BackgroundTasks):
     runtime.rate.check("report", owner.id, 8)
     with runtime.lock, runtime.db() as db:
-        analysis = require_analysis(db, analysis_id, owner.id)
+        analysis = require_analysis(db, analysis_id, owner.id, lock_document=True)
         if analysis.status != "completed":
             raise APIError("ANALYSIS_NOT_READY")
         row = db.scalar(select(Report).where(Report.analysis_id == analysis.id, Report.expires_at > utcnow(),
@@ -121,6 +121,8 @@ def start_report(analysis_id: UUID, request: Request, runtime: RT, owner: Owner,
             row = Report(id=new_id(), analysis_id=analysis.id, status="queued",
                          expires_at=utcnow() + timedelta(hours=runtime.settings.report_hours))
             db.add(row)
+            if runtime.storage.is_remote:
+                runtime.stage_blob_write(db, runtime.storage.report(analysis.document_id, row.id))
             db.commit()
             submit(runtime.report_job, row.id)
         return ok(request, report_info(row))

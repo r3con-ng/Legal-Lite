@@ -27,6 +27,7 @@ export function Workspace({ id, caps, demo, back, removed, onLiveDemo }: {
   const [loading, setLoading] = useState(!demo);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [requestedAnalysisId, setRequestedAnalysisId] = useState<string | null>(null);
   const [newAnalysis, setNewAnalysis] = useState(false);
   const [working, setWorking] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -41,8 +42,8 @@ export function Workspace({ id, caps, demo, back, removed, onLiveDemo }: {
       try {
         const doc = await poll(() => api.document(id, signal), (doc) => doc.status === "ready" || doc.status === "failed", setDocument, signal);
         setPages(await api.pages(id, signal));
-        if (doc.latest_analysis_id) {
-          const latest = doc.latest_analysis_id;
+        const latest = requestedAnalysisId ?? doc.latest_analysis_id;
+        if (latest) {
           const item = await poll(() => api.analysis(latest, signal), (entry) => entry.status === "completed" || entry.status === "failed", setAnalysis, signal);
           if (item.status === "completed") setClauses(await api.clauses(latest, signal));
         }
@@ -51,14 +52,15 @@ export function Workspace({ id, caps, demo, back, removed, onLiveDemo }: {
     }
     void load();
     return () => abort.abort();
-  }, [demo, id, reload]);
+  }, [demo, id, reload, requestedAnalysisId]);
 
   function refresh() { setLoading(true); setError(null); setReload((n) => n + 1); }
 
   async function analyze(provider: Provider, consent: boolean) {
     setWorking(true); setActionError(null);
     try {
-      await api.analyze(id, provider, consent);
+      const job = await api.analyze(id, provider, consent);
+      setRequestedAnalysisId(job.analysis_id);
       setAnalysis(null); setClauses([]); setNewAnalysis(false); refresh();
     } catch (cause) { setActionError(message(cause)); }
     finally { setWorking(false); }
@@ -70,7 +72,7 @@ export function Workspace({ id, caps, demo, back, removed, onLiveDemo }: {
     catch (cause) { setActionError(message(cause)); setDeleting(false); }
   }
 
-  const complete = analysis?.status === "completed" && !loading;
+  const complete = analysis?.status === "completed" && !loading && !error;
   const extracting = !!document && (document.status === "uploaded" || document.status === "processing");
   const hasError = error || actionError;
   return <div className="workspace">
@@ -94,7 +96,7 @@ export function Workspace({ id, caps, demo, back, removed, onLiveDemo }: {
     </Waiting><p>You can return later. The latest status is saved in My documents.</p></div>}
     {document?.status === "failed" && <Notice error>{jobErrors[document.error_code ?? ""] ?? "Text extraction did not finish. Try uploading a fresh or smaller copy."}</Notice>}
     {!loading && analysis?.status === "failed" && <Notice error>{jobErrors[analysis.error_code ?? ""] ?? "Analysis failed. Try starting it again."}</Notice>}
-    {!demo && !loading && document?.status === "ready" && (!complete || newAnalysis) &&
+    {!demo && !loading && !error && document?.status === "ready" && (!complete || newAnalysis) &&
       <AnalysisControls caps={caps} busy={working} onAnalyze={analyze} cancel={complete ? () => setNewAnalysis(false) : undefined} />}
     {complete && document && analysis && <ReviewBoard key={analysis.analysis_id} doc={document} analysis={analysis} clauses={clauses}
       pages={pages} demo={demo} onReanalyze={!demo && !newAnalysis ? () => setNewAnalysis(true) : undefined} />}
@@ -172,7 +174,7 @@ function ReviewBoard({ doc, analysis, clauses, pages, demo, onReanalyze }: { doc
       let report = await api.createReport(analysis.analysis_id);
       if (ctrl.signal.aborted) return;
       if (report.status !== "completed") report = await poll(() => api.report(report.report_id, ctrl.signal),
-        (item) => item.status === "completed" || item.status === "failed", () => {}, ctrl.signal, 90_000);
+        (item) => item.status === "completed" || item.status === "failed", () => {}, ctrl.signal);
       if (report.status !== "completed") throw new Error(jobErrors[report.error_code ?? "REPORT_FAILED"] ?? jobErrors.REPORT_FAILED);
       await downloadReport(report.report_id, ctrl.signal);
     } catch (cause) { if (!ctrl.signal.aborted) setExportError(message(cause)); }

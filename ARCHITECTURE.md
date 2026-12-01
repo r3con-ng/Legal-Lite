@@ -65,7 +65,7 @@ flowchart TB
 | Local inference | Ollama with configurable Qwen instruct model | Structured generation; conservative offline fallback |
 | Embeddings | BGE-M3 via Ollama | Optional 1,024-dimension vectors; English/Hindi keyword fallback |
 | PDF report | ReportLab with HarfBuzz and Noto Sans | Private, expiring bilingual report |
-| Runtime | Docker Compose; Caddy for HTTPS | Single API process and named volumes |
+| Runtime | Docker Compose with Caddy; Vercel Services | Private API, PostgreSQL and private file storage |
 
 Parser, model, embedding, storage, and report providers use small interfaces so implementations can be replaced without changing API contracts.
 
@@ -90,7 +90,7 @@ Parser, model, embedding, storage, and report providers use small interfaces so 
 - Return stable, versioned response schemas.
 - Avoid placing document contents in logs.
 
-Upload extraction, analysis and report generation are in-process FastAPI background tasks. Their status lives in the database so the UI can poll and reload. A bounded semaphore limits costly work and the API rejects new jobs when full. On restart, unfinished jobs are marked `JOB_INTERRUPTED`; a new upload, analysis, or export can be started. There is no durable job queue or shared rate limiter. Run one worker and one API replica with these storage semantics.
+Upload extraction, analysis and report generation are in-process FastAPI background tasks. Their status lives in the database so the UI can poll and reload. A per-instance semaphore limits costly work. PostgreSQL row locks coordinate job submissions and document deletion. Compose uses one API worker and marks unfinished jobs `JOB_INTERRUPTED` on restart. Vercel can run multiple instances and marks jobs interrupted only after the invocation window has elapsed. Users can retry interrupted work.
 
 ### 4.3 Document pipeline
 1. Validate extension, MIME type, file signature, size and PDF page count; bound DOCX expansion before parsing.
@@ -197,12 +197,13 @@ The MVP uses retrieval, constrained prompts, structured validation, and a small 
 | chat_sessions | id, owner_id, document_id, created_at |
 | chat_messages | id, session_id, role, content, citations, created_at |
 | reports | id, analysis_id, status, created_at, expires_at; file path is derived from ids |
+| pending_blob_deletions | object path or document prefix, next retry time |
 
-Private records use UUIDs and cascading foreign keys; provision IDs are stable strings. Document deletion removes derived database records and stages file removal. Startup reconciles interrupted removals. There is no automatic document retention cutoff; sessions and report files expire and are cleaned periodically.
+Private records use UUIDs and cascading foreign keys; provision IDs are stable strings. Document deletion removes derived database records and stages file removal. Startup reconciles interrupted filesystem removals; Blob cleanup is retried from PostgreSQL during later API activity. There is no automatic document retention cutoff; sessions and report files expire.
 
 ## 9. Security and privacy controls
 
-- Private filesystem volume; never expose original files or report paths as public URLs.
+- Private filesystem volume or private Blob store; original files and report paths have no public URLs.
 - Enforce owner checks for document, analysis, chat and report resources.
 - Use HttpOnly, SameSite=Lax, host-only session cookies; require Secure cookies and HTTPS origins in production. Check browser origins on state changes, and use same-origin calls by default.
 - Validate file signatures; do not trust filename or browser MIME alone.
@@ -217,7 +218,7 @@ Private records use UUIDs and cascading foreign keys; provision IDs are stable s
 
 ## 10. Deployment
 
-Local development works with direct SQLite/API processes or Docker Compose with PostgreSQL. The optional HTTPS overlay exposes only Caddy. Ollama may run as a private Compose service or on a dedicated private host. Do not expose Ollama publicly.
+Local development works with direct SQLite/API processes or Docker Compose with PostgreSQL. The optional HTTPS overlay exposes only Caddy. Vercel Services uses a private binding from Next.js to FastAPI and persists files in private Blob storage. Ollama may run as a private Compose service or on a dedicated private host.
 
 Required environment groups:
 - database connection;
@@ -227,7 +228,7 @@ Required environment groups:
 - optional cloud provider key (only if enabled);
 - CORS and allowed origins.
 
-Database migrations run before the container API starts. Basic health checks and request IDs are implemented; configure operational monitoring and backups on the target host. See the [deployment guide](docs/DEPLOYMENT.md).
+Database migrations run before the container API starts and at Vercel API startup. Basic health checks and request IDs are implemented. See the [deployment guide](docs/DEPLOYMENT.md) for configuration and backups.
 
 ## 11. Evaluation and acceptance criteria
 

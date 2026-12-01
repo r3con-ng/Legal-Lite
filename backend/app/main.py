@@ -23,7 +23,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pymupdf.TOOLS.mupdf_display_errors(False)
         pymupdf.TOOLS.mupdf_display_warnings(False)
         runtime = app.state.runtime = Runtime(config)
-        await anyio.to_thread.run_sync(runtime.initialize)
 
         async def maintenance():
             while True:
@@ -34,10 +33,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     log.error("maintenance_failed type=%s", type(exc).__name__)
 
         try:
-            async with anyio.create_task_group() as group:
-                group.start_soon(maintenance)
+            await anyio.to_thread.run_sync(runtime.initialize)
+            if config.hosted:
                 yield
-                group.cancel_scope.cancel()
+            else:
+                async with anyio.create_task_group() as group:
+                    group.start_soon(maintenance)
+                    yield
+                    group.cancel_scope.cancel()
         finally:
             runtime.engine.dispose()
 
@@ -75,7 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/capabilities", response_model=Envelope[Capabilities], tags=["Configuration"])
     def capabilities(request: Request):
-        return ok(request, Capabilities(max_upload_mb=config.max_upload_mb, max_document_pages=config.max_document_pages,
+        return ok(request, Capabilities(max_upload_mb=config.upload_limit_mb, max_document_pages=config.max_document_pages,
                   cloud_available=config.cloud_available, cloud_display_name="OpenAI" if config.cloud_available else None))
 
     for router in (auth.router, documents.router, reviews.router, chat.router):

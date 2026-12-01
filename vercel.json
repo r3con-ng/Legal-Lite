@@ -16,7 +16,13 @@
     "backend": {
       "root": "backend",
       "framework": "fastapi",
-      "entrypoint": "app.main:app"
+      "entrypoint": "app.main:app",
+      "functions": {
+        "app/main.py": {
+          "maxDuration": 300,
+          "includeFiles": "{app/data/**,migrations/**}"
+        }
+      }
     }
   },
   "rewrites": [

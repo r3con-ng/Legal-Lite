@@ -17,7 +17,7 @@ TOPICS: dict[Category, tuple[str, str, str]] = {
     "dispute_resolution": ("Dispute resolution", "विवाद समाधान", r"\b(?:disput\w*|arbitration|mediation|jurisdiction|courts?)\b|विवाद|मध्यस्थता"),
     "other": ("General terms", "सामान्य शर्तें", r"(?!)"),
 }
-NUMBERED = re.compile(r"^[ \t]*(?:clause\s+|धारा\s+)?(?:[1-9]\d{0,2}(?:\.\d{1,2}){0,3}[.)]|[1-9]\d{0,2}\s*[-–:])[ \t]+(?=[^\W\d_])", re.I)
+NUMBERED = re.compile(r"^[ \t]*(?:clause\s+|धारा\s+)?(?:[1-9१-९]\d{0,2}(?:\.\d{1,2}){0,3}[.)।]|[1-9१-९]\d{0,2}\s*[-–:])[ \t]+(?=[^\W\d_])", re.I)
 HEADING = re.compile(r"^(?:(?:monthly )?rent|(?:security )?deposit|maintenance(?: and repairs)?|termination(?: and notice)?|(?:written )?notice|(?:late payment )?penalt(?:y|ies)|renewal|liability|dispute resolution|term(?: and premises)?|permitted use|किराया|सुरक्षा जमा|रखरखाव|समाप्ति|नवीनीकरण)(?::|$)", re.I)
 TOPIC_ORDER: tuple[Category, ...] = ("deposit", "penalty", "maintenance", "renewal", "liability",
                                     "dispute_resolution", "termination", "notice", "rent")

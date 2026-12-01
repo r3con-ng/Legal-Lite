@@ -115,14 +115,15 @@ def docx_pages(data: bytes, settings: Settings) -> list[Page]:
         chars = 0
 
         def new_page():
-            logical.append([])
+            # Allow a trailing break before deciding whether it creates a logical page.
             if len(logical) > settings.max_document_pages:
                 raise DocumentError("PAGE_LIMIT_EXCEEDED")
+            logical.append([])
 
         def append(text: str):
             nonlocal chars
             if text := clean_text(text):
-                chars += len(text) + 2
+                chars += len(text) + (2 if logical[-1] else 0)
                 if chars > settings.max_extracted_chars:
                     raise DocumentError("EXTRACTED_TEXT_LIMIT")
                 logical[-1].append(text)
@@ -153,12 +154,20 @@ def docx_pages(data: bytes, settings: Settings) -> list[Page]:
                         new_page()
             elif isinstance(item, Table):
                 lines = []
+                seen_cells = set()
                 for row in item.rows:
-                    cells = dict.fromkeys(row.cells)
-                    lines.append(" | ".join(cell.text for cell in cells))
+                    values = []
+                    for cell in row.cells:
+                        if cell._tc not in seen_cells:
+                            seen_cells.add(cell._tc)
+                            values.append(cell.text)
+                    if any(value.strip() for value in values):
+                        lines.append(" | ".join(values))
                 append("\n".join(lines))
         if len(logical) > 1 and not logical[-1]:
             logical.pop()
+        if len(logical) > settings.max_document_pages:
+            raise DocumentError("PAGE_LIMIT_EXCEEDED")
         texts = ["\n\n".join(blocks) for blocks in logical]
         return [Page(n, text, "docx", "good" if text else "empty", text) for n, text in enumerate(texts, 1)]
     except DocumentError:

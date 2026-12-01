@@ -7,7 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from .auth import Owner
-from .db import Document, DocumentPage, as_utc, new_id
+from .db import Document, DocumentPage, PendingBlobDeletion, as_utc, new_id
 from .extraction import DOCX, PDF, DocumentError, preview_png, safe_filename, validate_upload
 from .runtime import latest_analysis, log
 from .schemas import DocumentInfo, DocumentList, Envelope, PageInfo, Uploaded
@@ -51,22 +51,10 @@ async def upload(request: Request, runtime: RT, owner: Owner, background: Backgr
             except DocumentError as exc:
                 raise APIError(exc.code) from exc
             identifier = new_id()
-            path = runtime.storage.original(identifier)
-            try:
-                with runtime.lock, runtime.db.begin() as db:
-                    media_type = "application/pdf" if kind == "pdf" else DOCX
-                    runtime.storage.write(path, raw, content_type=media_type)
-                    db.add(Document(id=identifier, owner_id=owner.id, filename=name, kind=kind, status="uploaded",
-                                    mime_type=PDF if kind == "pdf" else DOCX, page_count=page_count,
-                                    size_bytes=len(raw), language_hint=language))
-            except Exception:
-                directory = runtime.storage.directory(identifier)
-                if runtime.storage.is_remote or directory.exists():
-                    try:
-                        runtime.storage.purge(directory)
-                    except Exception as cleanup_error:
-                        log.error("upload_cleanup_failed type=%s", type(cleanup_error).__name__)
-                raise
+            doc = Document(id=identifier, owner_id=owner.id, filename=name, kind=kind, status="uploaded",
+                           mime_type=PDF if kind == "pdf" else DOCX, page_count=page_count,
+                           size_bytes=len(raw), language_hint=language)
+            runtime.store_document(doc, raw)
             submit(runtime.extract_job, identifier)
             return Uploaded(document_id=identifier, status="uploaded", filename=name)
 
@@ -116,7 +104,10 @@ def preview(document_id: UUID, page: int, runtime: RT, owner: Owner):
         doc = require_document(db, document_id, owner.id)
         if doc.kind != "pdf" or not doc.page_count or not 1 <= page <= doc.page_count:
             raise APIError("NOT_FOUND")
-        data = runtime.storage.read(runtime.storage.original(doc.id))
+        try:
+            data = runtime.storage.read(runtime.storage.original(doc.id))
+        except FileNotFoundError as exc:
+            raise APIError("PREVIEW_UNAVAILABLE") from exc
     try:
         return Response(preview_png(data, page), media_type="image/png")
     except (DocumentError, RuntimeError, ValueError) as exc:
@@ -127,20 +118,18 @@ def preview(document_id: UUID, page: int, runtime: RT, owner: Owner):
 def delete_document(document_id: UUID, runtime: RT, owner: Owner):
     if runtime.storage.is_remote:
         with runtime.lock, runtime.db.begin() as db:
-            doc = require_document(db, document_id, owner.id)
-            identifier = doc.id
+            doc = require_document(db, document_id, owner.id, lock=True)
+            prefix = f"{runtime.storage.directory(doc.id)}/"
+            db.add(PendingBlobDeletion(path=prefix))
             db.delete(doc)
-        try:
-            runtime.storage.purge(runtime.storage.directory(identifier))
-        except Exception as exc:
-            log.error("deletion_cleanup_failed type=%s", type(exc).__name__)
+        runtime.clean_blob(prefix)
         return Response(status_code=204)
 
     staged = None
     with runtime.lock:
         try:
             with runtime.db.begin() as db:
-                doc = require_document(db, document_id, owner.id)
+                doc = require_document(db, document_id, owner.id, lock=True)
                 staged = runtime.storage.stage_deletion(doc.id)
                 db.delete(doc)
         except Exception:

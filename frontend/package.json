@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "check": "tsc --noEmit",
+    "check": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test"
   },
   "dependencies": {

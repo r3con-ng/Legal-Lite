@@ -4,12 +4,17 @@ import time
 from collections import defaultdict, deque
 from contextlib import contextmanager
 from datetime import timedelta
+from pathlib import Path
 from uuid import UUID
 
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import delete, select, update
+from starlette.concurrency import run_in_threadpool
 
-from .config import Settings
+from .config import VERCEL_FUNCTION_SECONDS, Settings
 from .db import (
+    SCHEMA_LOCK_SQL,
     Analysis,
     AuthSession,
     Base,
@@ -19,6 +24,7 @@ from .db import (
     LegalChunk,
     LegalSource,
     Observation,
+    PendingBlobDeletion,
     Report,
     as_utc,
     make_engine,
@@ -34,6 +40,13 @@ from .sources import retrieve_legal, seed_sources, source_info
 from .storage import Storage
 
 log = logging.getLogger("legal_lite")
+JOB_STATES = {
+    Document: ("uploaded", "processing"),
+    Analysis: ("queued", "processing"),
+    Report: ("queued", "processing"),
+}
+# Allow for small clock differences and storage calls settling after a hosted invocation ends.
+HOSTED_JOB_WINDOW = timedelta(seconds=VERCEL_FUNCTION_SECONDS + 30)
 
 
 class CapacityError(Exception):
@@ -72,22 +85,58 @@ class Runtime:
         self.lock = threading.RLock()
         self.gate = threading.BoundedSemaphore(settings.job_slots)
         self.rate = RateLimiter()
+        self.maintenance_lock = threading.Lock()
+        self.next_maintenance = 0.0
 
     def initialize(self):
+        if self.settings.hosted and not self.storage.is_remote:
+            raise RuntimeError("Configure a private Vercel Blob store for persistent document storage")
         self.storage.prepare()
         if self.engine.dialect.name == "sqlite":
             with self.engine.connect() as connection:
                 connection.exec_driver_sql("PRAGMA journal_mode=WAL")
             Base.metadata.create_all(self.engine)
         with self.db.begin() as db:
+            if self.engine.dialect.name == "postgresql":
+                connection = db.connection()
+                connection.exec_driver_sql(SCHEMA_LOCK_SQL)
+                if self.settings.hosted:
+                    config = Config()
+                    migrations = Path(__file__).resolve().parents[1] / "migrations"
+                    config.set_main_option("script_location", str(migrations).replace("%", "%%"))
+                    config.attributes.update(connection=connection, metadata=Base.metadata)
+                    command.upgrade(config, "head")
             seed_sources(db)
-            for model, pending in ((Document, ["uploaded", "processing"]), (Analysis, ["queued", "processing"]),
-                                   (Report, ["queued", "processing"])):
-                db.execute(update(model).where(model.status.in_(pending)).values(status="failed", error_code="JOB_INTERRUPTED"))
-        self.maintenance(reconcile=True)
+            if not self.settings.hosted:
+                self.fail_interrupted_jobs(db)
+        if not self.settings.hosted:
+            self.maintenance(reconcile=True)
+
+    @staticmethod
+    def fail_interrupted_jobs(db, *, before=None):
+        for model, pending in JOB_STATES.items():
+            query = update(model).where(model.status.in_(pending))
+            if before is not None:
+                query = query.where(model.created_at <= before)
+            db.execute(query.values(status="failed", error_code="JOB_INTERRUPTED"))
+
+    async def maintain_after_request(self):
+        # Runs inside a hosted invocation so the Blob SDK can use its request credentials.
+        if time.monotonic() < self.next_maintenance or not self.maintenance_lock.acquire(blocking=False):
+            return
+        try:
+            await run_in_threadpool(self.maintenance)
+        except Exception as exc:
+            log.error("maintenance_failed type=%s", type(exc).__name__)
+        finally:
+            self.next_maintenance = time.monotonic() + 15
+            self.maintenance_lock.release()
 
     def maintenance(self, reconcile: bool = False):
+        now = utcnow()
         with self.lock, self.db.begin() as db:
+            if self.settings.hosted:
+                self.fail_interrupted_jobs(db, before=now - HOSTED_JOB_WINDOW)
             if reconcile and not self.storage.is_remote:
                 for directory in self.storage.root.iterdir():
                     key = directory.name.removeprefix(".deleting-")
@@ -103,11 +152,74 @@ class Runtime:
                         directory.rename(active)
                     elif active != directory:
                         self.storage.purge(directory)
-            expired = db.execute(select(Report, Analysis.document_id).join(Analysis).where(Report.expires_at <= utcnow()))
+            expired = db.execute(select(Report, Analysis.document_id).join(Analysis).where(Report.expires_at <= now)
+                                 .with_for_update(of=Report, skip_locked=True))
             for report, doc_id in expired:
-                self.storage.remove(self.storage.report(doc_id, report.id))
+                path = self.storage.report(doc_id, report.id)
+                if self.storage.is_remote:
+                    if db.get(PendingBlobDeletion, path) is None:
+                        db.add(PendingBlobDeletion(path=path, retry_at=now))
+                else:
+                    self.storage.remove(path)
                 db.delete(report)
-            db.execute(delete(AuthSession).where(AuthSession.expires_at <= utcnow()))
+            db.execute(delete(AuthSession).where(AuthSession.expires_at <= now))
+        if self.storage.is_remote:
+            with self.db() as db:
+                paths = list(db.scalars(select(PendingBlobDeletion.path).where(PendingBlobDeletion.retry_at <= now)
+                                        .order_by(PendingBlobDeletion.retry_at).limit(8)))
+            for path in paths:
+                self.clean_blob(path)
+
+    def clean_blob(self, path: str):
+        try:
+            with self.lock, self.db.begin() as db:
+                pending = db.get(PendingBlobDeletion, path, with_for_update={"skip_locked": True})
+                if pending is None or as_utc(pending.retry_at) > utcnow():
+                    return
+                try:
+                    if path.endswith("/"):
+                        self.storage.purge(path)
+                    else:
+                        self.storage.remove(path)
+                except Exception as exc:
+                    pending.retry_at = utcnow() + timedelta(minutes=1)
+                    log.error("blob_cleanup_failed type=%s", type(exc).__name__)
+                else:
+                    db.delete(pending)
+        except Exception as exc:
+            log.error("blob_cleanup_transaction_failed type=%s", type(exc).__name__)
+
+    def stage_blob_write(self, db, path: str):
+        # If the write succeeds but its DB transaction does not, clean up after the write window.
+        db.add(PendingBlobDeletion(path=path, retry_at=utcnow() + HOSTED_JOB_WINDOW))
+
+    def write_file(self, db, path: Path | str, data: bytes, content_type: str):
+        if self.storage.is_remote:
+            pending = db.get(PendingBlobDeletion, path, with_for_update=True)
+            if pending is None:
+                raise RuntimeError("Blob write staging expired")
+            db.delete(pending)
+        self.storage.write(path, data, content_type=content_type)
+
+    def store_document(self, document: Document, data: bytes):
+        path = self.storage.original(document.id)
+        with self.lock:
+            if self.storage.is_remote:
+                with self.db.begin() as db:
+                    self.stage_blob_write(db, path)
+            try:
+                with self.db.begin() as db:
+                    self.write_file(db, path, data, document.mime_type)
+                    db.add(document)
+            except Exception:
+                if not self.storage.is_remote:
+                    directory = self.storage.directory(document.id)
+                    if directory.exists():
+                        try:
+                            self.storage.purge(directory)
+                        except OSError as exc:
+                            log.error("upload_cleanup_failed type=%s", type(exc).__name__)
+                raise
 
     @contextmanager
     def reservation(self, background):
@@ -134,19 +246,30 @@ class Runtime:
 
     def mark_failed(self, model, identifier: str, code: str):
         with self.lock, self.db.begin() as db:
-            if row := db.get(model, identifier):
+            if row := self.processing_job(db, model, identifier):
                 row.status, row.error_code = "failed", code
 
+    def claim_job(self, model, identifier: str):
+        with self.lock, self.db.begin() as db:
+            row = db.get(model, identifier, with_for_update=True)
+            if row is not None and row.status == JOB_STATES[model][0]:
+                row.status = "processing"
+                return row
+
+    @staticmethod
+    def processing_job(db, model, identifier: str):
+        row = db.get(model, identifier, with_for_update=True)
+        return row if row is not None and row.status == "processing" else None
+
     def extract_job(self, identifier: str):
+        doc = self.claim_job(Document, identifier)
+        if doc is None:
+            return
         try:
-            with self.lock, self.db.begin() as db:
-                if not (doc := db.get(Document, identifier)):
-                    return
-                doc.status = "processing"
-                data = self.storage.read(self.storage.original(identifier))
+            data = self.storage.read(self.storage.original(identifier))
             pages = extract(data, doc.kind, self.settings, doc.language_hint)
             with self.lock, self.db.begin() as db:
-                if row := db.get(Document, identifier):
+                if row := self.processing_job(db, Document, identifier):
                     db.add_all(DocumentPage(document_id=identifier, **vars(page)) for page in pages)
                     row.page_count = len(pages)
                     row.status = "ready" if any(page.text for page in pages) else "failed"
@@ -158,11 +281,11 @@ class Runtime:
             self.mark_failed(Document, identifier, "EXTRACTION_FAILED")
 
     def analysis_job(self, identifier: str):
+        analysis = self.claim_job(Analysis, identifier)
+        if analysis is None:
+            return
         try:
-            with self.lock, self.db.begin() as db:
-                if not (analysis := db.get(Analysis, identifier)):
-                    return
-                analysis.status = "processing"
+            with self.db() as db:
                 rows = db.scalars(select(DocumentPage).where(DocumentPage.document_id == analysis.document_id)
                                   .order_by(DocumentPage.page_number)).all()
             pages = [Page(row.page_number, row.text, row.extraction_method, row.quality, row.native_text,
@@ -176,7 +299,7 @@ class Runtime:
             result = analyze_pages(pages, options, self.local if options.inference.provider == "local" else self.cloud,
                                    lookup, self.settings)
             with self.lock, self.db.begin() as db:
-                if not (row := db.get(Analysis, identifier)):
+                if not (row := self.processing_job(db, Analysis, identifier)):
                     return
                 for clause in result.clauses:
                     values = clause.model_dump(mode="json", exclude={"clause_id"})
@@ -195,27 +318,34 @@ class Runtime:
             self.mark_failed(Analysis, identifier, "ANALYSIS_FAILED")
 
     def report_job(self, identifier: str):
+        report = self.claim_job(Report, identifier)
+        if report is None:
+            return
         file_path = None
         try:
-            with self.lock, self.db.begin() as db:
-                if not (report := db.get(Report, identifier)):
-                    return
+            with self.db() as db:
                 row = db.get(Analysis, report.analysis_id)
-                doc = db.get(Document, row.document_id)
-                report.status = "processing"
+                if row is None or (doc := db.get(Document, row.document_id)) is None:
+                    return
                 clauses = get_clauses(db, row.id)
                 analysis = analysis_info(db, row)
                 sources = [source_info(src, chunk) for src, chunk in db.execute(select(LegalSource, LegalChunk)
                     .join(LegalChunk).where(LegalSource.id.in_(analysis.legal_source_ids)))]
             pdf = create_pdf(doc.filename, analysis, clauses, sources, self.settings.report_font_dir)
             with self.lock, self.db.begin() as db:
-                if row := db.get(Report, identifier):
+                # A document delete holds this same lock before queuing a prefix purge.
+                if db.get(Document, doc.id, with_for_update=True) is None:
+                    return
+                if row := self.processing_job(db, Report, identifier):
                     file_path = self.storage.report(doc.id, identifier)
-                    self.storage.write(file_path, pdf, content_type="application/pdf")
+                    self.write_file(db, file_path, pdf, "application/pdf")
                     row.status, row.expires_at = "completed", utcnow() + timedelta(hours=self.settings.report_hours)
         except Exception as exc:
-            if file_path is not None:
-                self.storage.remove(file_path)
+            if file_path is not None and not self.storage.is_remote:
+                try:
+                    self.storage.remove(file_path)
+                except OSError as cleanup_error:
+                    log.error("report_cleanup_failed type=%s", type(cleanup_error).__name__)
             log.error("report_failed type=%s", type(exc).__name__)
             self.mark_failed(Report, identifier, "REPORT_FAILED")
 

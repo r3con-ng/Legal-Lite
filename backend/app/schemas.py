@@ -193,7 +193,11 @@ class ChatRequest(Input):
     @field_validator("message", mode="before")
     @classmethod
     def strip_message(cls, value):
-        return value.strip() if isinstance(value, str) else value
+        if isinstance(value, str):
+            if "\x00" in value:
+                raise ValueError("Messages may not contain null characters")
+            return value.strip()
+        return value
 
 
 class ChatAnswer(BaseModel):

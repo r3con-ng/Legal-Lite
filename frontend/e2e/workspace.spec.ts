@@ -43,7 +43,8 @@ test("public landing explains the project before opening a separate workspace", 
 });
 
 test("offline sample shows original text, Hindi, flagged clauses, and prepared answers", async ({ page }) => {
-  await page.route("**/api/v1/**", (route) => route.abort());
+  const requests: string[] = [];
+  await page.route("**/api/v1/**", (route) => { requests.push(route.request().url()); return route.abort(); });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Read between the legal lines." })).toBeVisible();
   await capture(page, "landing.png");
@@ -92,6 +93,7 @@ test("offline sample shows original text, Hindi, flagged clauses, and prepared a
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Export PDF" }).click();
   expect((await download).suggestedFilename()).toBe("legal-lite-sample-review.pdf");
+  expect(requests).toEqual([]);
   await pauseRecording(1200);
 });
 
@@ -124,6 +126,22 @@ test("private workspace uploads, analyzes, reopens saved chat, downloads, and de
   await expect(page.getByText("No agreements yet")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+});
+
+test("live review uses an existing session and private views recover when it expires", async ({ page }) => {
+  const registration = await page.request.post("/api/v1/auth/register", {
+    data: { email: `live-${Date.now()}@example.com`, password: "synthetic-playwright-only" },
+  });
+  expect(registration.status()).toBe(201);
+  await page.goto("/workspace?document=sample");
+  await page.getByRole("button", { name: "Run live review" }).click();
+  await expect(page.getByRole("heading", { name: "Sample Rental Agreement.pdf", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  const documentUrl = page.url();
+  expect((await page.request.delete(`/api/v1/documents/${new URL(documentUrl).searchParams.get("document")}`)).status()).toBe(204);
+  await page.context().clearCookies({ name: "legal_lite_session" });
+  await page.getByRole("button", { name: "My documents", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
 });
 
 test("mobile view does not overflow and handles invalid files", async ({ page }) => {

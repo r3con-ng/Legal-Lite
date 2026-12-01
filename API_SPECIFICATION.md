@@ -114,7 +114,7 @@ Page item:
 ### Delete
 `DELETE /documents/{document_id}`
 
-Returns `204`, removes access immediately, and deletes originals, pages, analyses, chats and reports from active application storage. Operations/backup limits are documented in [Deployment](docs/DEPLOYMENT.md).
+Returns `204` after revoking access and deleting the document and its derived database records. File cleanup is attempted immediately; interrupted filesystem cleanup is reconciled on restart, and failed Blob cleanup is retried during subsequent API activity. See [Deployment](docs/DEPLOYMENT.md) for storage and backup behavior.
 
 ## 4. Analysis
 

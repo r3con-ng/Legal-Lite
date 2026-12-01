@@ -65,7 +65,7 @@ With Docker Engine and Docker Compose installed, run from the project root:
 docker compose up --build -d
 ```
 
-The web app is available at [http://localhost:3000](http://localhost:3000). Compose runs PostgreSQL with pgvector and keeps the database, API, and optional Ollama service off host ports. The Ollama service is available through the `models` profile. See the [deployment guide](docs/DEPLOYMENT.md) for configuration and HTTPS deployment.
+The web app is available at [http://localhost:3000](http://localhost:3000). Compose runs PostgreSQL with pgvector and keeps the database, API, and optional Ollama service off host ports. The Ollama service is available through the `models` profile. See the deployment guide for [single-host HTTPS](docs/DEPLOYMENT.md#publish-on-one-https-host) or [Vercel](docs/DEPLOYMENT.md#deploy-on-vercel) setup.
 
 ## Technology
 
@@ -77,7 +77,7 @@ The web app is available at [http://localhost:3000](http://localhost:3000). Comp
 | PDF and DOCX processing | PyMuPDF, python-docx, optional Tesseract OCR |
 | Local inference | Ollama with a configurable instruction model |
 | Reports | ReportLab with Noto fonts and HarfBuzz support |
-| Deployment | Docker Compose; optional Caddy HTTPS proxy |
+| Deployment | Docker Compose with optional Caddy HTTPS, or Vercel Services |
 
 ## Project documentation
 

@@ -1,12 +1,16 @@
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+VERCEL_UPLOAD_MB = 4  # Leave room for multipart data under the 4.5 MB function limit.
+VERCEL_FUNCTION_SECONDS = 300  # Match vercel.json and the frontend API route.
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     app_env: Literal["development", "test", "production"] = "development"
     database_url: str = "sqlite:///./storage/legal-lite.db"
@@ -39,6 +43,21 @@ class Settings(BaseSettings):
     cloud_model: str = "gpt-4.1-mini"
     report_font_dir: Path | None = Path(__file__).resolve().parent / "data" / "fonts"
 
+    vercel_env: Literal["development", "preview", "production"] | None = None
+    vercel_url: str = ""
+    vercel_branch_url: str = ""
+    vercel_project_production_url: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def hosted_defaults(cls, values):
+        if values.get("vercel_env") in {"preview", "production"}:
+            values.setdefault("app_env", "production")
+            values.setdefault("secure_cookies", True)
+            values.setdefault("frontend_origin", "")
+            values.setdefault("ollama_enabled", False)
+        return values
+
     @field_validator("database_url", mode="before")
     @classmethod
     def use_psycopg_driver(cls, value: str) -> str:
@@ -50,11 +69,25 @@ class Settings(BaseSettings):
 
     @property
     def max_upload_bytes(self) -> int:
-        return self.max_upload_mb * 1024 * 1024
+        return self.upload_limit_mb * 1024 * 1024
+
+    @property
+    def upload_limit_mb(self) -> int:
+        return min(self.max_upload_mb, VERCEL_UPLOAD_MB) if self.hosted else self.max_upload_mb
+
+    @property
+    def hosted(self) -> bool:
+        return self.vercel_env in {"preview", "production"}
 
     @property
     def cors_origins(self) -> list[str]:
-        return [value.strip().rstrip("/") for value in self.frontend_origin.split(",") if value.strip()]
+        origins = [value.strip().removesuffix("/") for value in self.frontend_origin.split(",") if value.strip()]
+        if self.hosted:
+            domains = [self.vercel_url, self.vercel_branch_url]
+            if self.vercel_env == "production":
+                domains.append(self.vercel_project_production_url)
+            origins.extend(f"https://{domain}" for domain in domains if domain)
+        return list(dict.fromkeys(origins))
 
     @property
     def cloud_available(self) -> bool:
@@ -62,8 +95,16 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production(self):
-        if any(not value.startswith(("http://", "https://")) or "*" in value for value in self.cors_origins):
-            raise ValueError("FRONTEND_ORIGIN must list explicit HTTP(S) origins")
+        for value in self.cors_origins:
+            url = urlsplit(value)
+            if (url.scheme not in {"http", "https"} or not url.hostname or url.username is not None
+                or url.path or any(char in value for char in "*?#") or any(char.isspace() for char in value)):
+                raise ValueError("FRONTEND_ORIGIN must list explicit HTTP(S) origins without paths")
+            _ = url.port  # Fail at startup for invalid/out-of-range ports.
+        if self.hosted and self.app_env != "production":
+            raise ValueError("Vercel deployments require APP_ENV=production")
+        if self.hosted and max(self.extraction_budget_seconds, self.model_budget_seconds) > VERCEL_FUNCTION_SECONDS - 30:
+            raise ValueError("Vercel extraction and model budgets may not exceed 270 seconds")
         if self.app_env == "production":
             if not self.secure_cookies or not self.cors_origins or any(
                 not value.startswith("https://") for value in self.cors_origins
@@ -71,4 +112,6 @@ class Settings(BaseSettings):
                 raise ValueError("Production requires secure cookies and explicit HTTPS origins")
             if not self.database_url.startswith("postgresql+psycopg://"):
                 raise ValueError("Production requires PostgreSQL via psycopg")
+        if self.cloud_inference_enabled and not self.cloud_available:
+            raise ValueError("Set CLOUD_PROVIDER_API_KEY to enable cloud inference")
         return self

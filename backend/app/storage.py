@@ -7,7 +7,9 @@ from uuid import UUID
 class Storage:
     def __init__(self, root: Path):
         self.root = root.resolve()
-        self.is_remote = bool(os.getenv("BLOB_STORE_ID") or os.getenv("BLOB_READ_WRITE_TOKEN"))
+        self.is_remote = any(os.getenv(key, "").strip() for key in (
+            "BLOB_STORE_ID", "BLOB_READ_WRITE_TOKEN", "VERCEL_BLOB_READ_WRITE_TOKEN",
+        ))
 
     def prepare(self):
         if not self.is_remote:
@@ -32,7 +34,7 @@ class Storage:
         if self.is_remote:
             from vercel.blob import sync as blob
 
-            blob.put_blob(str(path), content, access="private", content_type=content_type)
+            blob.put_blob(str(path), content, access="private", content_type=content_type, add_random_suffix=False)
             return
         path.parent.mkdir(mode=0o700, exist_ok=True)
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -54,7 +56,10 @@ class Storage:
         if self.is_remote:
             from vercel.blob import sync as blob
 
-            blob.delete_blob(str(path))
+            try:
+                blob.delete_blob(str(path))
+            except blob.BlobNotFoundError:
+                pass
             return
         path.unlink(missing_ok=True)
 

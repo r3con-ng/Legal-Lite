@@ -93,7 +93,7 @@ def ask(document_id: UUID, data: ChatRequest, request: Request, runtime: RT, own
                     embedding_model=runtime.settings.ollama_embedding_model)]
         text, insufficient, citations = answer_question(data.message, data.language, clauses, refs, source, runtime.local, prior)
         with runtime.lock, runtime.db.begin() as db:
-            require_document(db, doc.id, owner.id)
+            require_document(db, doc.id, owner.id, lock=True)
             if existing:
                 session = owned_session(db, owner.id, doc.id, session_id)
                 session.updated_at = utcnow()

@@ -337,7 +337,8 @@ def answer_question(question: str, language: Language, clauses: list[ClauseInfo]
             def valid(draft: AnswerDraft) -> bool:
                 accepted = resolve_citations(draft.citations, by_id, refs, source)
                 return (accepted is not None and bool(accepted) and (draft.insufficient_evidence or any(
-                        citation.type == "document_clause" for citation in accepted))
+                         citation.type == "document_clause" for citation in accepted))
+                        and "\x00" not in draft.answer
                         and not VERDICTS.search(draft.answer)
                         and numbers(draft.answer) <= numbers(" ".join(c.excerpt for c in accepted))
                         and (language == "en" or bool(re.search(r"[\u0904-\u0939]", draft.answer))))

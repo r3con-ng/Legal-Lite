@@ -22,20 +22,26 @@ services:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql+psycopg://legal_lite:${POSTGRES_PASSWORD:-local-development-only}@db:5432/legal_lite}
       UPLOAD_DIR: /app/storage/uploads
-      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:${WEB_PORT:-3000},http://127.0.0.1:${WEB_PORT:-3000}}
       SECURE_COOKIES: ${SECURE_COOKIES:-false}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20}
       MAX_DOCUMENT_PAGES: ${MAX_DOCUMENT_PAGES:-100}
+      MAX_EXTRACTED_CHARS: ${MAX_EXTRACTED_CHARS:-200000}
       SESSION_HOURS: ${SESSION_HOURS:-24}
       REPORT_HOURS: ${REPORT_HOURS:-24}
+      JOB_SLOTS: ${JOB_SLOTS:-3}
       OCR_PROVIDER: ${OCR_PROVIDER:-auto}
       TESSERACT_LANGUAGES: ${TESSERACT_LANGUAGES:-eng+hin}
+      OCR_TIMEOUT_SECONDS: ${OCR_TIMEOUT_SECONDS:-18}
+      EXTRACTION_BUDGET_SECONDS: ${EXTRACTION_BUDGET_SECONDS:-150}
       OLLAMA_ENABLED: ${OLLAMA_ENABLED:-true}
       OLLAMA_BASE_URL: ${COMPOSE_OLLAMA_URL:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b-instruct}
       OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-bge-m3}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-35}
       MODEL_BUDGET_SECONDS: ${MODEL_BUDGET_SECONDS:-200}
+      MODEL_MAX_CLAUSES: ${MODEL_MAX_CLAUSES:-24}
+      VECTOR_RETRIEVAL_ENABLED: ${VECTOR_RETRIEVAL_ENABLED:-true}
       CLOUD_INFERENCE_ENABLED: ${CLOUD_INFERENCE_ENABLED:-false}
       CLOUD_PROVIDER_API_KEY: ${CLOUD_PROVIDER_API_KEY:-}
       CLOUD_MODEL: ${CLOUD_MODEL:-gpt-4.1-mini}
@@ -57,8 +63,8 @@ services:
   frontend:
     build:
       context: frontend
-      args:
-        BACKEND_URL: http://backend:8000
+    environment:
+      BACKEND_URL: http://backend:8000
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
     depends_on:

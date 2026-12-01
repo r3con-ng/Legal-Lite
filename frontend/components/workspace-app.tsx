@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiError, type Capabilities, type DemoFixture, disclaimer, type DocumentInfo,
-  type Language, message, uploadFile, type User } from "../lib/api";
+  type Language, message, sessionExpiredEvent, uploadFile, type User } from "../lib/api";
 import demoData from "../lib/demo.json";
 import { sampleId, type Theme, themeCookie, workspaceHref, type WorkspaceLocation, workspaceLocation, workspacePath } from "../lib/routes";
 import { Brand } from "./brand";
@@ -33,19 +33,32 @@ export function WorkspaceApp({ initialLocation, initialTheme, startSignIn }: {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const uploadController = useRef<AbortController | null>(null);
-  const sessionChanged = useRef(false);
+  const sessionRevision = useRef(0);
   const content = useRef<HTMLElement>(null);
   const { view } = location;
   const id = view === "workspace" ? location.id : null;
+  const isSample = id === sampleId;
 
   useEffect(() => {
+    if (isSample) return;
     const ctrl = new AbortController();
-    api.capabilities(ctrl.signal).then(setCaps).catch(() => { if (!ctrl.signal.aborted) setCapsError(true); });
+    const revision = sessionRevision.current;
+    api.capabilities(ctrl.signal).then((value) => {
+      if (!ctrl.signal.aborted) { setCaps(value); setCapsError(false); }
+    }).catch(() => { if (!ctrl.signal.aborted) setCapsError(true); });
     api.me(ctrl.signal).then((account) => {
-      if (!ctrl.signal.aborted && !sessionChanged.current) setUser(account);
-    }).catch(() => { /* A signed-out visitor can use the offline sample. */ })
+      if (!ctrl.signal.aborted && revision === sessionRevision.current) setUser(account);
+    }).catch((cause) => {
+      if (!ctrl.signal.aborted && revision === sessionRevision.current && cause instanceof ApiError && cause.status === 401) setUser(null);
+    })
       .finally(() => { if (!ctrl.signal.aborted) setCheckingSession(false); });
     return () => ctrl.abort();
+  }, [isSample]);
+
+  useEffect(() => {
+    function expire() { sessionRevision.current += 1; setUser(null); setCheckingSession(false); }
+    window.addEventListener(sessionExpiredEvent, expire);
+    return () => window.removeEventListener(sessionExpiredEvent, expire);
   }, []);
 
   useEffect(() => () => uploadController.current?.abort(), []);
@@ -94,22 +107,24 @@ export function WorkspaceApp({ initialLocation, initialTheme, startSignIn }: {
       if (ctrl.signal.aborted) return;
       setUpload(null); setRecent(null); navigate({ view: "workspace", id: saved.document_id });
     } catch (cause) {
+      if (uploadController.current !== ctrl) return;
       setUpload({ filename: file.name, progress: 0, busy: false });
       if (ctrl.signal.aborted) setUploadError("Upload canceled. Try again when you’re ready.");
       else {
         setUploadError(message(cause));
-        if (cause instanceof ApiError && cause.status === 401) { sessionChanged.current = true; setUser(null); setAuth("login"); }
+        if (cause instanceof ApiError && cause.status === 401) setAuth("login");
       }
-    } finally { uploadController.current = null; }
+    } finally { if (uploadController.current === ctrl) uploadController.current = null; }
   }
 
-  function chooseFile(file: File, hint: Language) {
+  function chooseFile(file: File, hint: Language, account = user) {
+    if (uploadController.current || signingOut) return;
     setUploadError(null); setRecent(null); setUpload(null);
     if (!/\.(pdf|docx)$/i.test(file.name)) { setUploadError("Choose a PDF (.pdf) or Word document (.docx)."); return; }
     if (!file.size) { setUploadError("This file is empty. Choose another copy."); return; }
     if (file.size > caps.max_upload_mb * 1024 * 1024) { setUploadError(`This file exceeds the ${caps.max_upload_mb} MB upload limit.`); return; }
     setRecent({ file, hint });
-    if (!user) { setUpload({ filename: file.name, progress: 0, busy: false }); setAuth("register"); return; }
+    if (!account) { setUpload({ filename: file.name, progress: 0, busy: false }); setAuth("register"); return; }
     void doUpload(file, hint);
   }
 
@@ -119,25 +134,32 @@ export function WorkspaceApp({ initialLocation, initialTheme, startSignIn }: {
   }
 
   function onAuth(account: User) {
-    sessionChanged.current = true;
-    setUser(account); setAuth(null); setCapsError(false); clearSignInUrl();
+    sessionRevision.current += 1;
+    setUser(account); setCheckingSession(false); setAuth(null); setCapsError(false); clearSignInUrl();
     if (recent) void doUpload(recent.file, recent.hint);
-    void api.capabilities().then(setCaps).catch(() => {});
+    if (!isSample) void api.capabilities().then(setCaps).catch(() => {});
   }
 
   async function liveDemo() {
     navigate({ view: "new" }); setUploadError(null);
     try {
-      const response = await fetch("/demo/rental-agreement.pdf");
+      const [response, account] = await Promise.all([
+        fetch("/demo/rental-agreement.pdf"),
+        checkingSession ? api.me().catch(() => null) : user,
+      ]);
       if (!response.ok) throw new Error("The sample file could not be loaded. Try again.");
-      chooseFile(new File([await response.blob()], "Sample Rental Agreement.pdf", { type: "application/pdf" }), "en");
+      chooseFile(new File([await response.blob()], "Sample Rental Agreement.pdf", { type: "application/pdf" }), "en", account);
     } catch (cause) { setUploadError(message(cause)); }
   }
 
   async function logout() {
     setSigningOut(true); setStatus(null);
     try {
-      await api.logout(); uploadController.current?.abort(); sessionChanged.current = true;
+      await api.logout();
+      const controller = uploadController.current;
+      uploadController.current = null;
+      controller?.abort();
+      sessionRevision.current += 1;
       setUser(null); setRecent(null); setUpload(null); setUploadError(null);
       navigate({ view: "new" }, true);
     } catch (cause) { setStatus(message(cause)); }
@@ -147,7 +169,6 @@ export function WorkspaceApp({ initialLocation, initialTheme, startSignIn }: {
   const openUpload = () => navigate({ view: "new" });
   const openLibrary = () => navigate({ view: "documents" });
   const sample = () => navigate({ view: "workspace", id: sampleId });
-  const isSample = id === sampleId;
   const needsSession = view === "documents" || (view === "workspace" && !isSample);
   const viewName = view === "new" ? "New analysis" : view === "documents" ? "My documents" : view === "workspace" ?
     (isSample ? "Sample review" : "Agreement review") : view === "guide" ? "How it works" : "Privacy & limits";
@@ -177,7 +198,7 @@ export function WorkspaceApp({ initialLocation, initialTheme, startSignIn }: {
     </header>
     <main className="site-width workspace-content" id="main-content" ref={content} tabIndex={-1}>
       {status && <Notice error>{status}</Notice>}
-      {capsError && user && !isSample && <Notice error>The API could not be reached. The fictional sample is still available.</Notice>}
+      {capsError && !isSample && <Notice error>The API could not be reached. The fictional sample is still available.</Notice>}
       {view === "new" && <UploadScreen caps={caps} upload={upload} onFile={chooseFile} onSample={sample} onPrivacy={() => navigate({ view: "privacy" })}
         cancel={() => uploadController.current?.abort()} error={uploadError} retry={() => { if (recent) chooseFile(recent.file, recent.hint); }} />}
       {needsSession && checkingSession && !user && <div className="card processing-card"><Waiting>Checking your session…</Waiting></div>}

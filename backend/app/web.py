@@ -67,15 +67,17 @@ def get_runtime(request: Request) -> Runtime:
 RT = Annotated[Runtime, Depends(get_runtime)]
 
 
-def require_document(db, document_id: UUID | str, owner: str) -> Document:
-    row = db.scalar(select(Document).where(Document.id == str(document_id), Document.owner_id == owner))
+def require_document(db, document_id: UUID | str, owner: str, *, lock: bool = False) -> Document:
+    query = select(Document).where(Document.id == str(document_id), Document.owner_id == owner)
+    row = db.scalar(query.with_for_update() if lock else query)
     if row is None:
         raise APIError("NOT_FOUND")
     return row
 
 
-def require_analysis(db, analysis_id: UUID | str, owner: str) -> Analysis:
-    row = db.scalar(select(Analysis).join(Document).where(Analysis.id == str(analysis_id), Document.owner_id == owner))
+def require_analysis(db, analysis_id: UUID | str, owner: str, *, lock_document: bool = False) -> Analysis:
+    query = select(Analysis).join(Document).where(Analysis.id == str(analysis_id), Document.owner_id == owner)
+    row = db.scalar(query.with_for_update(of=Document) if lock_document else query)
     if row is None:
         raise APIError("NOT_FOUND")
     return row
@@ -96,6 +98,7 @@ class RequestGuard:
         self.app = app
         self.origins = set(settings.cors_origins)
         self.upload_cap = settings.max_upload_bytes + 64 * 1024  # multipart headers/fields
+        self.hosted = settings.hosted
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -151,3 +154,5 @@ class RequestGuard:
                 await error_response(request, "INTERNAL_ERROR")(scope, receive, secure_send)
         finally:
             log.info("request_finished request_id=%s status=%d", request_id, response_status)
+            if self.hosted and scope["path"].startswith("/api/v1/"):
+                await request.app.state.runtime.maintain_after_request()
