@@ -82,26 +82,52 @@ class Ollama:
             raise ModelUnavailable from exc
 
 
-class OpenAI:
+class CloudProvider:
+    """OpenAI-compatible hosted inference adapter for optional cloud providers."""
+
+    ENDPOINTS = {
+        "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        "groq": "https://api.groq.com/openai/v1/chat/completions",
+        "openai": "https://api.openai.com/v1/chat/completions",
+    }
+    DEFAULT_MODELS = {
+        "gemini": "gemini-2.5-flash",
+        "groq": "openai/gpt-oss-20b",
+        "openai": "gpt-4.1-mini",
+    }
+
     def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None):
-        self.name = settings.cloud_model
+        self.provider = settings.cloud_provider
+        self.name = settings.cloud_model or self.DEFAULT_MODELS[self.provider]
         self.key = settings.cloud_provider_api_key
         self.transport = transport
+        self.endpoint = self.ENDPOINTS[self.provider]
 
     def raw(self, system: str, payload: dict, schema: dict, timeout: float | None) -> str:
-        # The only callers of this adapter supply a consented, locally redacted clause payload.
+        # Cloud callers send only consented, locally redacted clause terms.
+        body = {
+            "model": self.name,
+            "max_tokens": 1200,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system + " JSON schema: " + json.dumps(schema)},
+                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+            ],
+        }
+        if self.provider == "openai":
+            body["max_completion_tokens"] = body.pop("max_tokens")
+            body["store"] = False
         try:
-            with httpx.Client(trust_env=False, transport=self.transport,
-                              timeout=httpx.Timeout(30 if timeout is None else max(0.1, min(30, timeout)), connect=3)) as client:
-                response = client.post("https://api.openai.com/v1/chat/completions",
-                    headers={"Authorization": f"Bearer {self.key.get_secret_value()}"}, json={
-                        "model": self.name, "store": False, "max_completion_tokens": 1200,
-                        "response_format": {"type": "json_object"},
-                        "messages": [
-                            {"role": "system", "content": system + " JSON schema: " + json.dumps(schema)},
-                            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-                        ],
-                    })
+            with httpx.Client(
+                trust_env=False,
+                transport=self.transport,
+                timeout=httpx.Timeout(30 if timeout is None else max(0.1, min(30, timeout)), connect=3),
+            ) as client:
+                response = client.post(
+                    self.endpoint,
+                    headers={"Authorization": f"Bearer {self.key.get_secret_value()}"},
+                    json=body,
+                )
                 response.raise_for_status()
                 result = response.json()
         except (httpx.HTTPError, ValueError) as exc:
