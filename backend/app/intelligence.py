@@ -164,8 +164,10 @@ def analyze_pages(pages: list[Page], opts: AnalyzeRequest, selected_model: Model
     clauses, observations = [], []
     route = opts.inference.provider
     cloud = route == "cloud"
-    if cloud and (not opts.inference.cloud_consent or selected_model is None):
+    if cloud and not opts.inference.cloud_consent:
         raise ModelUnavailable
+    # A cloud route without a configured provider is deliberately rules-only.
+    # Never silently switch a cloud-consented document to a different AI provider.
     languages = tuple(sorted(opts.languages))
     language_names = ", ".join("en (English)" if lang == "en" else "hi (Hindi in Devanagari)" for lang in languages)
     language_instruction = (f"Use these keys in explanations: {language_names}. Write a short paragraph in each "
@@ -228,11 +230,15 @@ def analyze_pages(pages: list[Page], opts: AnalyzeRequest, selected_model: Model
                         extra = model_observations(draft.observations, clause_id, span.text, span.start, source, refs)
                 model_used = True
             except InvalidModelOutput:
-                pass
-            except ModelUnavailable:
                 if cloud:
-                    raise
-                available = None  # Fall back locally; never switch to a cloud adapter.
+                    available = None
+                    fallback = True
+            except ModelUnavailable:
+                # Provider outages, quota exhaustion and network errors must not
+                # block the review. Cloud requests fall back to deterministic rules,
+                # never to another hosted provider or local model without consent.
+                available = None
+                fallback = True
         if explanations is None:
             fallback = True
             explanations = {lang: render_explanation(category, span.text, lang) for lang in opts.languages}
