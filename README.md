@@ -1,29 +1,33 @@
 # Legal Lite
 
-**Understand legal documents without needing legal language expertise.**
+Legal Lite is a privacy-first document assistant for Indian rental agreements. It explains clauses in plain English and Hindi, highlights passages that may need attention, and answers questions with references to the uploaded document and a small, curated legal corpus.
 
-**[Open the live demo](https://legal-lite-ng.vercel.app)**
+**[Live demo](https://legal-lite-ng.vercel.app)** · **[Documentation](docs/README.md)**
 
-Legal Lite is a privacy-aware document assistant for Indian rental agreements. It presents clauses in plain English and Hindi, highlights passages that may need attention, and answers questions with references to the uploaded document and a small, curated legal-source collection.
+> Legal Lite provides document understanding and general legal information, not legal advice. Attention flags are review prompts, not findings about legality, enforceability, or validity. Consult a qualified lawyer before making legal decisions.
 
-> Legal Lite provides document understanding and general legal information, not legal advice. Attention flags are review prompts; they are not findings about legality, enforceability, or validity. Consult a qualified lawyer before making legal decisions.
+## Overview
+
+The project pairs a Next.js workspace with a FastAPI service, private document storage, deterministic review checks, and optional local inference through Ollama. The public sample runs entirely in the browser, while the private workspace supports PDF and DOCX uploads, clause review, document-grounded chat, and PDF exports.
+
+The current scope is Indian rental agreements. The legal corpus covers a limited set of provisions from the Transfer of Property Act, 1882. It does not determine which laws apply to a particular tenancy or replace professional legal review.
 
 ## Features
 
-- PDF and DOCX upload with file validation and private storage
-- Page-aware text extraction, with OCR for supported scanned pages
-- Clause classification and English/Hindi explanations
-- Evidence-linked attention flags for ambiguity and other review concerns
-- Document-grounded questions with page and legal-source references
-- Private PDF reports
-- Local inference by default, with an optional cloud route requiring explicit consent
+- PDF and DOCX upload with validation and private storage
+- Page-aware extraction, including OCR for supported scanned pages
+- Clause classification with English and Hindi explanations
+- Evidence-linked attention flags for ambiguity and review concerns
+- Document-grounded questions with page and legal-source citations
+- Private, expiring PDF reports
+- Local inference by default, with an optional consent-gated cloud route
 - An offline sample that works without an account, API, or model
 
-The current scope is Indian rental agreements. The included legal corpus covers a limited set of provisions from the Transfer of Property Act, 1882. It does not determine which laws apply to a particular tenancy or replace professional legal review. See [legal sources and scope](docs/SOURCES.md) and [evaluation limits](docs/EVALUATION.md).
+## Quick start
 
-## Try the sample
+### Browser-only sample
 
-The public landing page and prepared sample run without the API or a model. Use Node.js 22 or later:
+The landing page and prepared sample need only Node.js 22 or later:
 
 ```bash
 cd frontend
@@ -31,11 +35,11 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and choose **Try a sample**. The sample contains fictional data and prepared answers; nothing is uploaded.
+Open [http://localhost:3000](http://localhost:3000) and choose **Try a sample**. The sample uses fictional data and prepared answers; nothing is uploaded.
 
-## Run the private workspace
+### Private workspace
 
-For local API-backed uploads, use Python 3.12 and Node.js 22 or later. Tesseract with English and Hindi language data enables OCR for scanned documents. From the project root:
+For API-backed uploads, use Python 3.12 and Node.js 22 or later. Tesseract with English and Hindi language data enables OCR for scanned documents. From the project root:
 
 ```bash
 python3.12 -m venv .venv
@@ -53,19 +57,39 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000/workspace](http://localhost:3000/workspace), register a private account, and upload [`sample_docs/rental-agreement.pdf`](sample_docs/rental-agreement.pdf). The API uses SQLite by default and creates its database and private files under `storage/`. Development API documentation is available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+Open [http://localhost:3000/workspace](http://localhost:3000/workspace), register an account, and upload [`sample_docs/rental-agreement.pdf`](sample_docs/rental-agreement.pdf). The API uses SQLite by default and creates its database and private files under `storage/`. Development API documentation is available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
-Local model explanations require a private Ollama instance and an installed instruct model. The default is `qwen2.5:7b-instruct`; configure `OLLAMA_MODEL` to match the model available locally. Without a usable model, the app retains the source text and deterministic review flags and marks unsupported explanations as unavailable or uncertain.
+Local model explanations require a private Ollama instance and an installed instruction model. The default is `qwen2.5:7b-instruct`; set `OLLAMA_MODEL` to match the model available locally. Without a usable model, the app keeps the source text and deterministic review flags and marks unsupported explanations as unavailable or uncertain.
 
-## Run with Docker Compose
+### Docker Compose
 
-With Docker Engine and Docker Compose installed, run from the project root:
+With Docker Engine and the Compose plugin installed, run from the project root:
 
 ```bash
 docker compose up --build -d
 ```
 
-The web app is available at [http://localhost:3000](http://localhost:3000). Compose runs PostgreSQL with pgvector and keeps the database, API, and optional Ollama service off host ports. The Ollama service is available through the `models` profile. See the deployment guide for [single-host HTTPS](docs/DEPLOYMENT.md#publish-on-one-https-host) or [Vercel](docs/DEPLOYMENT.md#deploy-on-vercel) setup.
+The web app is available at [http://localhost:3000](http://localhost:3000). Compose runs PostgreSQL with pgvector and keeps the database, API, and optional Ollama service off host ports. The Ollama service is available through the `models` profile:
+
+```bash
+docker compose --profile models up -d
+```
+
+See the [deployment guide](docs/DEPLOYMENT.md) for HTTPS, Vercel, backups, and operational guidance.
+
+## Configuration
+
+Copy [`.env.example`](.env.example) for local settings. The main groups are:
+
+| Setting | Purpose |
+|---|---|
+| `DATABASE_URL`, `UPLOAD_DIR` | Persistence for metadata and private files |
+| `MAX_UPLOAD_MB`, `MAX_DOCUMENT_PAGES` | Upload and extraction limits |
+| `FRONTEND_ORIGIN`, `SECURE_COOKIES` | Browser origin checks and session cookie flags |
+| `OLLAMA_*`, `MODEL_*` | Local inference and embedding configuration |
+| `CLOUD_INFERENCE_ENABLED`, `CLOUD_PROVIDER_API_KEY` | Optional, consent-gated cloud explanations |
+
+Do not commit real credentials. Production deployments require PostgreSQL with pgvector, secure cookies, explicit HTTPS origins, and private storage. Full configuration details are in the [deployment guide](docs/DEPLOYMENT.md).
 
 ## Technology
 
@@ -79,25 +103,38 @@ The web app is available at [http://localhost:3000](http://localhost:3000). Comp
 | Reports | ReportLab with Noto fonts and HarfBuzz support |
 | Deployment | Docker Compose with optional Caddy HTTPS, or Vercel Services |
 
-## Project documentation
+## Repository layout
 
-- [System architecture](ARCHITECTURE.md)
-- [API specification](API_SPECIFICATION.md)
-- [Development roadmap](DEVELOPMENT_TASKS.md)
+| Path | Contents |
+|---|---|
+| [`backend/`](backend/) | FastAPI application, migrations, background jobs, and storage adapters |
+| [`frontend/`](frontend/) | Next.js landing page and private document workspace |
+| [`docs/`](docs/) | Architecture, API, deployment, evaluation, source, and demo guides |
+| [`infra/`](infra/) | Compose HTTPS overlay, Caddy configuration, and API startup script |
+| [`sample_docs/`](sample_docs/) | Fictional rental agreement and synthetic evaluation scripts |
+| [`tests/`](tests/) | Python integration, extraction, intelligence, and workflow tests |
+| [`compose.yaml`](compose.yaml) | Local PostgreSQL, API, frontend, and optional Ollama services |
+| [`vercel.json`](vercel.json) | Vercel Services configuration |
+
+## Documentation
+
+- [Documentation index](docs/README.md)
+- [System architecture](docs/ARCHITECTURE.md)
+- [API specification](docs/API.md)
 - [Deployment and operations](docs/DEPLOYMENT.md)
-- [Demo walkthrough and presentation](docs/DEMO.md)
 - [Testing and evaluation](docs/EVALUATION.md)
 - [Legal-source register](docs/SOURCES.md)
+- [Demo walkthrough](docs/DEMO.md)
 
 ## Privacy and responsible use
 
-Uploaded documents, extracted text, chats, and reports are private to their account. Local inference is the default. Cloud explanations are disabled unless enabled by the operator and explicitly selected for an analysis; the cloud route sends only allowlisted terms, which can still reveal context. Chat and standalone translation do not use the cloud route.
+Uploaded documents, extracted text, chats, and reports are private to their account. Local inference is the default. Cloud explanations are disabled unless the operator enables them and the user explicitly selects that route for an analysis; the cloud request sends only allowlisted terms, which can still reveal context. Chat and standalone translation do not use the cloud route.
 
-Use synthetic documents for demos and tests. Do not include real agreements, personal information, credentials, or model weights in the repository. See the [architecture](ARCHITECTURE.md) and [deployment guide](docs/DEPLOYMENT.md) for details.
+Use synthetic documents for demos, tests, and screenshots. Do not include real agreements, personal information, credentials, or model weights in the repository. See the [architecture guide](docs/ARCHITECTURE.md) and [deployment guide](docs/DEPLOYMENT.md) for details, and report vulnerabilities according to [SECURITY.md](SECURITY.md).
 
 ## Contributing
 
-Contributions should include focused changes, relevant tests, and documentation updates when behavior or API contracts change. The [development roadmap](DEVELOPMENT_TASKS.md) describes current scope and areas for further evaluation.
+Contributions should include focused changes, relevant tests, and documentation updates when behavior or API contracts change. See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and current roadmap.
 
 ## License
 

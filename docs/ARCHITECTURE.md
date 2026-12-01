@@ -1,9 +1,24 @@
 # Legal Lite — System Architecture
 
-**Status:** Implemented, single-instance MVP. See [evaluation](docs/EVALUATION.md) and [deployment checks](docs/DEPLOYMENT.md).  
-**Initial document type:** Indian rental agreements  
-**Languages:** English and Hindi  
-**Inference:** Local-first hybrid; cloud only with explicit consent
+- **Status:** Implemented, single-instance MVP. See [evaluation](EVALUATION.md) and [deployment checks](DEPLOYMENT.md).
+- **Initial document type:** Indian rental agreements
+- **Languages:** English and Hindi
+- **Inference:** Local-first hybrid; cloud only with explicit consent
+
+## Contents
+
+1. [Goals and non-goals](#1-goals-and-non-goals)
+2. [High-level architecture](#2-high-level-architecture)
+3. [Technology choices](#3-technology-choices)
+4. [Core services](#4-core-services)
+5. [Hybrid model routing and privacy](#5-hybrid-model-routing-and-privacy)
+6. [Clause and risk model](#6-clause-and-risk-model)
+7. [Retrieval-augmented generation (RAG)](#7-retrieval-augmented-generation-rag)
+8. [Data model](#8-data-model)
+9. [Security and privacy controls](#9-security-and-privacy-controls)
+10. [Deployment](#10-deployment)
+11. [Evaluation and acceptance criteria](#11-evaluation-and-acceptance-criteria)
+12. [Known limitations](#12-known-limitations)
 
 ## 1. Goals and non-goals
 
@@ -83,6 +98,8 @@ Parser, model, embedding, storage, and report providers use small interfaces so 
 - Report generation and authorized download.
 - Signed-out sample at `/workspace?document=sample`, rendered from a bundled synthetic fixture. It works without the API or Ollama; its prepared chat is limited to three questions. Legacy `/?document=…` links redirect to the workspace.
 
+Shared colors, typography, and controls live in `frontend/app/globals.css`; the landing page uses `frontend/app/landing.css`, and the review surfaces use `frontend/app/workspace/workspace.css`. The workspace theme is stored in a browser preference cookie scoped to `/workspace`, separate from the login session, and does not affect the landing page or PDF exports. Space Grotesk, Space Mono, Instrument Serif, and Noto Sans Devanagari are bundled locally through Fontsource; the application makes no remote font or artwork requests.
+
 ### 4.2 API and application layer
 - Authenticate users and enforce resource ownership.
 - Validate uploads and create processing jobs.
@@ -161,7 +178,7 @@ These are review prompts, not legal verdicts. A missing clause is an ambiguity t
 ## 7. Retrieval-augmented generation (RAG)
 
 ### Source policy
-Only five provisions of the central Transfer of Property Act, 1882 are included. The overviews and PDF page ranges were checked against an [archived India Code snapshot](docs/SOURCES.md). No state tenancy laws, stamp-duty schedules, court rulings, effective-date determinations, GST material, or general web search are included. Results are contextual background, not a determination of which law applies.
+Only five provisions of the central Transfer of Property Act, 1882 are included. The overviews and PDF page ranges were checked against an [archived India Code snapshot](SOURCES.md). No state tenancy laws, stamp-duty schedules, court rulings, effective-date determinations, GST material, or general web search are included. Results are contextual background, not a determination of which law applies.
 
 ### Metadata per source/chunk
 - source ID, title and canonical URL;
@@ -218,7 +235,7 @@ Private records use UUIDs and cascading foreign keys; provision IDs are stable s
 
 ## 10. Deployment
 
-Local development works with direct SQLite/API processes or Docker Compose with PostgreSQL. The optional HTTPS overlay exposes only Caddy. Vercel Services uses a private binding from Next.js to FastAPI and persists files in private Blob storage. Ollama may run as a private Compose service or on a dedicated private host.
+Local development works with direct SQLite/API processes or Docker Compose with PostgreSQL. The optional HTTPS overlay exposes only Caddy. Vercel Services uses a private binding from Next.js to FastAPI and persists files in private Blob storage. Preview and Production use separate PostgreSQL databases and private Blob stores, so preview uploads cannot read or modify production files. Ollama may run as a private Compose service or on a dedicated private host.
 
 Required environment groups:
 - database connection;
@@ -228,7 +245,7 @@ Required environment groups:
 - optional cloud provider key (only if enabled);
 - CORS and allowed origins.
 
-Database migrations run before the container API starts and at Vercel API startup. Basic health checks and request IDs are implemented. See the [deployment guide](docs/DEPLOYMENT.md) for configuration and backups.
+Database migrations run before the container API starts and at Vercel API startup. Basic health checks and request IDs are implemented. See the [deployment guide](DEPLOYMENT.md) for configuration and backups.
 
 ## 11. Evaluation and acceptance criteria
 
@@ -255,4 +272,4 @@ MVP acceptance:
 
 Scanned handwriting, poor scans, unusual formatting, ambiguous drafting and legal changes may reduce reliability. Always show uncertainty and source text. The system must not claim legal validity, legal compliance, or professional advice.
 
-Reports, original bytes, and database records are not encrypted by the application at rest; use operator-managed disk/backup encryption and restricted host access. There is no verified production roll-out or independent legal/Hindi review. See the [evaluation checklist](docs/EVALUATION.md) before any real document pilot.
+Reports, original bytes, and database records are not encrypted by the application at rest; use operator-managed disk/backup encryption and restricted host access. There is no verified production roll-out or independent legal/Hindi review. See the [evaluation checklist](EVALUATION.md) before any real document pilot.

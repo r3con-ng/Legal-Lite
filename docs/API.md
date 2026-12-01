@@ -1,8 +1,23 @@
 # Legal Lite — API Specification
 
-**Base path:** `/api/v1`  
-**Format:** JSON over HTTPS; multipart upload for files  
-**Status:** Implemented MVP. See [the Pydantic schemas](backend/app/schemas.py), [the frontend types](frontend/lib/api.ts), or `/docs` and `/openapi.json` on a development API instance. Production disables interactive API docs.
+- **Base path:** `/api/v1`
+- **Format:** JSON over HTTPS; multipart upload for files
+- **Status:** Implemented MVP. See [the Pydantic schemas](../backend/app/schemas.py), [the frontend types](../frontend/lib/api.ts), or `/docs` and `/openapi.json` on a development API instance. Production disables interactive API docs.
+
+## Contents
+
+1. [Conventions](#1-conventions)
+2. [Authentication](#2-authentication)
+3. [Documents](#3-documents)
+4. [Analysis](#4-analysis)
+5. [Risk observations](#5-risk-observations)
+6. [Legal sources](#6-legal-sources)
+7. [Document-grounded chat](#7-document-grounded-chat)
+8. [Translation](#8-translation)
+9. [Compare documents (post-MVP)](#9-compare-documents-post-mvp)
+10. [Reports](#10-reports)
+11. [Stable errors and authorization](#11-stable-errors-and-authorization)
+12. [Acceptance tests](#12-acceptance-tests)
 
 ## 1. Conventions
 
@@ -114,7 +129,7 @@ Page item:
 ### Delete
 `DELETE /documents/{document_id}`
 
-Returns `204` after revoking access and deleting the document and its derived database records. File cleanup is attempted immediately; interrupted filesystem cleanup is reconciled on restart, and failed Blob cleanup is retried during subsequent API activity. See [Deployment](docs/DEPLOYMENT.md) for storage and backup behavior.
+Returns `204` after revoking access and deleting the document and its derived database records. File cleanup is attempted immediately; interrupted filesystem cleanup is reconciled on restart, and failed Blob cleanup is retried during subsequent API activity. See [Deployment](DEPLOYMENT.md) for storage and backup behavior.
 
 ## 4. Analysis
 
@@ -212,7 +227,7 @@ Categories: `legal_concern`, `contractual_ambiguity`, `commercial_concern`. Leve
 
 `GET /legal-sources/{source_id}`
 
-Public endpoint. Returns `source_id`, `title`, `publisher`, `url`, `jurisdiction`, `document_type`, `provision`, `version_metadata`, and `overview`. The current metadata includes the act number, PDF pages, and a verified archive URL and capture date (not an effective date). The curated text is background, not a statutory quotation. See the [source register](docs/SOURCES.md).
+Public endpoint. Returns `source_id`, `title`, `publisher`, `url`, `jurisdiction`, `document_type`, `provision`, `version_metadata`, and `overview`. The current metadata includes the act number, PDF pages, and a verified archive URL and capture date (not an effective date). The curated text is background, not a statutory quotation. See the [source register](SOURCES.md).
 
 ## 7. Document-grounded chat
 
@@ -304,7 +319,7 @@ Report sections: document metadata, plain-language summary, clauses and explanat
 - Never trust a user-supplied owner ID.
 - `NOT_FOUND` is used for a missing, expired, or another owner's resource; `AUTH_REQUIRED` is used for signed-out access to private endpoints.
 
-Check `error.code`, not localized or display text. The full synchronous code registry is [in `web.py`](backend/app/web.py). Examples:
+Check `error.code`, not localized or display text. The full synchronous code registry is [in `web.py`](../backend/app/web.py). Examples:
 
 | Condition | Codes |
 |---|---|
@@ -328,4 +343,4 @@ Check `error.code`, not localized or display text. The full synchronous code reg
 11. Deleted documents and derived resources cannot be retrieved.
 12. Report downloads require authorization.
 
-See [evaluation and test commands](docs/EVALUATION.md).
+See [evaluation and test commands](EVALUATION.md).
