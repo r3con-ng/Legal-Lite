@@ -14,6 +14,9 @@ from .runtime import CapacityError, Runtime, log
 from .schemas import Capabilities, Envelope, ErrorEnvelope
 from .web import RT, APIError, RequestGuard, error_response, ok
 
+API_PREFIX = "/api/v1"
+UPLOAD_PATH = f"{API_PREFIX}{documents.router.prefix}/upload"
+
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings()
@@ -47,7 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Legal Lite", summary="Private, evidence-linked rental agreement understanding.", version="1.0.0",
                   lifespan=lifespan, docs_url=None if config.app_env == "production" else "/docs", redoc_url=None,
                   openapi_url=None if config.app_env == "production" else "/openapi.json")
-    app.add_middleware(RequestGuard, settings=config)
+    app.add_middleware(RequestGuard, settings=config, upload_path=UPLOAD_PATH)
     app.add_middleware(CORSMiddleware, allow_origins=config.cors_origins, allow_credentials=True,
                        allow_methods=["GET", "HEAD", "POST", "DELETE"], allow_headers=["Content-Type"],
                        expose_headers=["X-Request-ID", "Content-Disposition"])
@@ -82,7 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                   cloud_available=config.cloud_available, cloud_display_name=config.cloud_display_name if config.cloud_available else None))
 
     for router in (auth.router, documents.router, reviews.router, chat.router):
-        app.include_router(router, prefix="/api/v1", responses={422: {"model": ErrorEnvelope}})
+        app.include_router(router, prefix=API_PREFIX, responses={422: {"model": ErrorEnvelope}})
     return app
 
 

@@ -211,7 +211,7 @@ export function WorkspaceApp({ initialLocation, initialTheme, startSignIn }: {
       </section>}
       {view === "documents" && user && <Library open={(documentId) => navigate({ view: "workspace", id: documentId })} create={openUpload} />}
       {view === "guide" && <HowItWorks onSample={sample} />}
-      {view === "privacy" && <PrivacyGuide />}
+      {view === "privacy" && <PrivacyGuide caps={caps} />}
       {id && (isSample || user) && <Workspace key={id} id={id} caps={caps} demo={isSample ? demo : undefined}
         back={isSample ? openUpload : openLibrary} removed={() => navigate({ view: "documents" }, true)} onLiveDemo={() => void liveDemo()} />}
     </main>

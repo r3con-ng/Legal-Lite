@@ -1,9 +1,17 @@
+# Application metadata. Runtime and development dependencies are pinned in backend/requirements*.txt.
+[project]
+name = "legal-lite"
+version = "1.0.0"
+description = "Privacy-first, evidence-linked review of Indian rental agreements."
+readme = "README.md"
+requires-python = ">=3.12"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 line-length = 108
 
 [tool.ruff.lint]

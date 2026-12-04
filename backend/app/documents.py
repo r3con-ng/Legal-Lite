@@ -9,19 +9,18 @@ from starlette.datastructures import UploadFile
 from .auth import Owner
 from .db import Document, DocumentPage, PendingBlobDeletion, as_utc, new_id
 from .extraction import DOCX, PDF, DocumentError, preview_png, safe_filename, validate_upload
-from .runtime import latest_analysis, log
+from .runtime import latest_analysis, latest_analysis_ids, log
 from .schemas import DocumentInfo, DocumentList, Envelope, PageInfo, Uploaded
 from .web import RT, APIError, ok, require_document
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
 
 
-def info(db, doc: Document) -> DocumentInfo:
-    latest = latest_analysis(db, doc.id)
+def info(doc: Document, latest_analysis_id: str | None) -> DocumentInfo:
     return DocumentInfo(document_id=doc.id, status=doc.status, filename=doc.filename, kind=doc.kind,
                         mime_type=doc.mime_type, size_bytes=doc.size_bytes, page_count=doc.page_count,
                         language_hint=doc.language_hint, created_at=as_utc(doc.created_at),
-                        latest_analysis_id=latest.id if latest else None, error_code=doc.error_code)
+                        latest_analysis_id=latest_analysis_id, error_code=doc.error_code)
 
 
 @router.post("/upload", status_code=202, response_model=Envelope[Uploaded], openapi_extra={
@@ -71,14 +70,18 @@ def list_documents(request: Request, runtime: RT, owner: Owner, limit: Annotated
             query = query.where(or_(Document.created_at < anchor.created_at,
                                     and_(Document.created_at == anchor.created_at, Document.id < anchor.id)))
         rows = list(db.scalars(query.order_by(Document.created_at.desc(), Document.id.desc()).limit(limit + 1)))
-        items = [info(db, row) for row in rows[:limit]]
+        page = rows[:limit]
+        latest = latest_analysis_ids(db, [row.id for row in page])
+        items = [info(row, latest.get(row.id)) for row in page]
     return ok(request, DocumentList(items=items, next_cursor=items[-1].document_id if len(rows) > limit else None))
 
 
 @router.get("/{document_id}", response_model=Envelope[DocumentInfo])
 def get_document(document_id: UUID, request: Request, runtime: RT, owner: Owner):
     with runtime.db() as db:
-        return ok(request, info(db, require_document(db, document_id, owner.id)))
+        doc = require_document(db, document_id, owner.id)
+        latest = latest_analysis(db, doc.id)
+        return ok(request, info(doc, latest.id if latest else None))
 
 
 @router.get("/{document_id}/pages", response_model=Envelope[list[PageInfo]])

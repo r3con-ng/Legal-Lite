@@ -85,13 +85,13 @@ export function HowItWorks({ onSample }: { onSample: () => void }) {
   </div>;
 }
 
-export function PrivacyGuide() {
+export function PrivacyGuide({ caps }: { caps: Capabilities }) {
   return <div className="guide">
     <span className="eyebrow"><Fingerprint size={15} /> YOUR DOCUMENTS</span><h1>Private by default.</h1>
     <p className="lede">Your agreement is not a public link. Use your workspace to manage the original, extracted pages, chat, and reports.</p>
     <div className="guide-grid">
       <section className="card"><span className="feature-icon"><ShieldCheck size={21}/></span><h2>Local first</h2><p>By default, inference stays on the server running Legal Lite and its private Ollama service, not an external model provider. This is not necessarily your device. A local model failure never triggers a cloud call.</p></section>
-      <section className="card"><span className="feature-icon"><Files size={21}/></span><h2>You’re in control</h2><p>Deleting an agreement removes its original, extracted pages, analyses, chats and reports from the active workspace. If offered, sending limited redacted terms to OpenAI requires consent each time.</p></section>
+      <section className="card"><span className="feature-icon"><Files size={21}/></span><h2>You’re in control</h2><p>Deleting an agreement removes its original, extracted pages, analyses, chats and reports from the active workspace. If offered, sending limited redacted terms to {caps.cloud_available ? (caps.cloud_display_name ?? "a configured cloud provider") : "a configured cloud provider"} requires consent each time.</p></section>
       <section className="card"><span className="feature-icon"><Scale size={21}/></span><h2>Read with care</h2><p>Scans, unusual layout, AI output and changes in law can affect reliability. Always compare with the original. Legal background is not a determination of which rules apply.</p></section>
     </div>
   </div>;

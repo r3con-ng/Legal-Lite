@@ -101,7 +101,7 @@ For a separately managed server, set `COMPOSE_OLLAMA_URL` to a reachable **priva
    docker compose -f compose.yaml -f infra/compose.https.yaml ps
    ```
 
-4. The overlay removes the local frontend port and exposes only Caddy. Caddy serves the web UI and routes `/api/v1/` directly to the backend on the same origin, sets the HTTPS origin and secure cookies, and stores TLS data in persistent volumes. Keep API ports private: the overlay trusts forwarded IP headers from the private proxy network, and the API must not be reachable directly from the public internet.
+4. The overlay removes the local frontend port and exposes only Caddy. Caddy serves the web UI and routes `/api/v1/` directly to the backend on the same origin, sets the HTTPS origin and secure cookies, and stores TLS data in persistent volumes. Keep API ports private: the overlay trusts forwarded IP headers from the private proxy network, and the API must not be reachable directly from the public internet. Login and registration throttling key on the client address: the Next.js proxy overwrites `X-Legal-Lite-Client-IP` with the address the nearest proxy observed, and the API honours it only when the direct peer is loopback or on a private network. The default Compose stack has no proxy in front of Next.js, so its localhost-bound frontend shares one bucket.
 
 5. From outside the host, verify:
 
@@ -120,7 +120,7 @@ For a separately managed server, set `COMPOSE_OLLAMA_URL` to a reachable **priva
 2. Set `DATABASE_URL` to a persistent PostgreSQL connection string for a database that supports pgvector, using SSL for a managed connection. The role must be able to apply Alembic migrations and seed the corpus. If it cannot install extensions, have the database administrator enable `vector` first. The API migrates and seeds the database on startup.
 3. Connect a **private** Vercel Blob store. Provide `BLOB_READ_WRITE_TOKEN`, or use `BLOB_STORE_ID` with Vercel OIDC enabled and authorized for that store.
 4. Enable access to Vercel system environment variables. Preview and Production derive secure cookies and their Vercel-provided origins automatically. For custom domains or aliases not included automatically, set `FRONTEND_ORIGIN` to a comma-separated list of full HTTPS origins, such as `https://agreements.example.com`.
-5. Deploy and check `/api/v1/capabilities` and the [synthetic workspace flow](DEMO.md) on the selected domain.
+5. Deploy and check `/api/v1/capabilities` and the [synthetic workspace flow](DEMO.md) on the selected domain. The Next.js proxy forwards the edge-observed client address for per-client login throttling; the API ignores that header unless the direct peer is internal.
 
 The hosted upload limit is 4 MiB or less. Vercel uses the deterministic fallback by default and its Python runtime does not bundle Tesseract. Use PDF with selectable text or DOCX there; use Compose when you need English/Hindi OCR or private Ollama. If you override the hosted extraction or model budget, keep it within 270 seconds.
 

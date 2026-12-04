@@ -53,7 +53,7 @@ flowchart TB
   CLAUSE --> ANALYSIS[Analysis orchestrator]
   ANALYSIS --> ROUTER[Model router]
   ROUTER --> LOCAL[Ollama local model]
-  ROUTER -. allowlisted terms after explicit consent .-> CLOUD[OpenAI]
+  ROUTER -. allowlisted terms after explicit consent .-> CLOUD[Configured cloud provider]
   ANALYSIS --> RISK[Deterministic + AI observations]
   ANALYSIS --> RETRIEVE[RAG retrieval]
   RETRIEVE --> VECTORS[(PostgreSQL + pgvector)]
@@ -144,7 +144,7 @@ flowchart TD
 
 - Local analysis uses scoped clause text, Pydantic/JSON schema, exact evidence checks and numeric checks. Unusable structured output is retried once. Disabled, exhausted or failing local models leave the original text, deterministic checks and explicitly unavailable explanations (except for known, authored sample passages).
 - The cloud path must be enabled by the operator and selected/confirmed for each analysis. The request has languages, category, and allowlisted English terms from a short clause prefix. The rest is replaced or omitted. No raw files, account/document IDs, chat, or original amounts are intentionally sent; residual term patterns may still reveal context. Redaction is not a general PII detector. Cloud output is marked uncertain and used only for explanations, not observations.
-- Chat and standalone translation never call OpenAI. There is no automatic switch between providers. No model can execute tools or external actions from a prompt; prompt isolation and output checks still cannot guarantee semantic correctness.
+- Chat and standalone translation never call the configured cloud provider. There is no automatic switch between providers. No model can execute tools or external actions from a prompt; prompt isolation and output checks still cannot guarantee semantic correctness.
 
 ## 6. Clause and risk model
 

@@ -148,7 +148,7 @@ Request:
 }
 ```
 
-An empty JSON object uses these defaults. Languages must be unique, with one or both values. The document must be `ready`. The cloud route requires literal `cloud_consent: true` and a configured provider; there is no automatic cloud fallback. Cloud processing receives only allowlisted terms; explanations from that route are marked uncertain. An equivalent in-flight request may return its existing analysis ID.
+An empty JSON object uses these defaults. Languages must be unique, with one or both values. The document must be `ready`. The cloud route requires literal `cloud_consent: true` and a configured provider; there is no automatic cloud fallback. Cloud processing receives only allowlisted terms; explanations from that route are marked uncertain. An equivalent in-flight request may return its existing analysis ID; a request with different options while one is queued or processing returns `409 ANALYSIS_NOT_READY`.
 
 Response: `202 Accepted`
 ```json
@@ -319,14 +319,17 @@ Report sections: document metadata, plain-language summary, clauses and explanat
 - Never trust a user-supplied owner ID.
 - `NOT_FOUND` is used for a missing, expired, or another owner's resource; `AUTH_REQUIRED` is used for signed-out access to private endpoints.
 
-Check `error.code`, not localized or display text. The full synchronous code registry is [in `web.py`](../backend/app/web.py). Examples:
+Check `error.code`, not localized or display text. Synchronous error codes are registered in [`web.py`](../backend/app/web.py); job `error_code` values are mapped to user messages in [`frontend/lib/api.ts`](../frontend/lib/api.ts). Examples:
 
 | Condition | Codes |
 |---|---|
 | Registration/authentication | `AUTH_REQUIRED`, `INVALID_CREDENTIALS`, `ACCOUNT_EXISTS`, `ORIGIN_NOT_ALLOWED` |
+| Request limits | `FILE_TOO_LARGE`, `REQUEST_TOO_LARGE`, `INVALID_REQUEST` |
 | Upload rejection | `FILE_TOO_LARGE`, `UNSUPPORTED_FILE`, `EMPTY_FILE`, `ENCRYPTED_PDF`, `INVALID_PDF`, `INVALID_DOCX`, `DOCX_EXPANSION_LIMIT`, `PAGE_LIMIT_EXCEEDED` |
 | Poll or retry | `DOCUMENT_NOT_READY`, `ANALYSIS_NOT_READY`, `REPORT_NOT_READY`, `RATE_LIMITED` |
 | Inference | `CLOUD_CONSENT_REQUIRED`, `CLOUD_UNAVAILABLE`, `MODEL_UNAVAILABLE` |
+| Job `error_code` | `NO_READABLE_TEXT`, `EXTRACTION_FAILED`, `ANALYSIS_FAILED`, `REPORT_FAILED`, `MODEL_UNAVAILABLE`, `JOB_INTERRUPTED`, `INVALID_PDF`, `INVALID_DOCX`, `PAGE_LIMIT_EXCEEDED`, `EXTRACTED_TEXT_LIMIT`, `EXTRACTION_TIMEOUT` |
+| Preview and unexpected errors | `PREVIEW_UNAVAILABLE`, `INTERNAL_ERROR` |
 
 ## 12. Acceptance tests
 

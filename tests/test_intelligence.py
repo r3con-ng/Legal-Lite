@@ -22,10 +22,10 @@ from backend.app.intelligence import (
 )
 from backend.app.models import (
     CLOUD_WORDS,
+    CloudProvider,
     InvalidModelOutput,
     ModelUnavailable,
     Ollama,
-    OpenAI,
     generate,
     numbers,
 )
@@ -211,8 +211,10 @@ def test_cloud_consent_redaction_and_no_silent_routing(client, app, settings):
     api = f"{doc_path}/analyze"
     cloud_options = {"inference": {"provider": "cloud", "cloud_consent": True}}
     expect_error(client.post(api, json=cloud_options), 503, "CLOUD_UNAVAILABLE")
-    rt.cloud = OpenAI(settings.model_copy(update={"cloud_provider_api_key": Settings(cloud_provider_api_key="placeholder").cloud_provider_api_key}),
-                      httpx.MockTransport(cloud))
+    rt.cloud = CloudProvider(settings.model_copy(update={
+        "cloud_provider": "openai",
+        "cloud_provider_api_key": Settings(cloud_provider_api_key="placeholder").cloud_provider_api_key,
+    }), httpx.MockTransport(cloud))
     expect_error(client.post(api, json={"inference": {"provider": "cloud"}}), 403, "CLOUD_CONSENT_REQUIRED")
     expect_error(client.post(api, json={"inference": {"provider": "cloud", "cloud_consent": "yes"}}), 422, "VALIDATION_ERROR")
     _, offline = review(client, doc_id)

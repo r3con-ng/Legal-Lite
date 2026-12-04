@@ -9,7 +9,7 @@ from uuid import UUID
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from starlette.concurrency import run_in_threadpool
 
 from .config import VERCEL_FUNCTION_SECONDS, Settings
@@ -33,7 +33,7 @@ from .db import (
 )
 from .extraction import DocumentError, Page, extract
 from .intelligence import analyze_pages
-from .models import ModelUnavailable, Ollama, CloudProvider
+from .models import CloudProvider, ModelUnavailable, Ollama
 from .reports import create_pdf
 from .schemas import AnalysisInfo, AnalyzeRequest, ClauseInfo, ObservationInfo, ReportInfo
 from .sources import retrieve_legal, seed_sources, source_info
@@ -355,6 +355,20 @@ def latest_analysis(db, document_id: str, completed: bool = False) -> Analysis |
     if completed:
         query = query.where(Analysis.status == "completed")
     return db.scalar(query.order_by(Analysis.created_at.desc(), Analysis.id.desc()).limit(1))
+
+
+def latest_analysis_ids(db, document_ids: list[str]) -> dict[str, str]:
+    """Latest analysis ID per document in one query, so document lists avoid N+1 lookups."""
+    if not document_ids:
+        return {}
+    ranked = select(
+        Analysis.document_id,
+        Analysis.id,
+        func.row_number().over(partition_by=Analysis.document_id,
+                               order_by=(Analysis.created_at.desc(), Analysis.id.desc())).label("analysis_rank"),
+    ).where(Analysis.document_id.in_(document_ids)).subquery()
+    return {document_id: identifier for document_id, identifier in
+            db.execute(select(ranked.c.document_id, ranked.c.id).where(ranked.c.analysis_rank == 1))}
 
 
 def get_clauses(db, identifier: str) -> list[ClauseInfo]:

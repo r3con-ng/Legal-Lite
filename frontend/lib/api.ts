@@ -272,9 +272,12 @@ export const jobErrors: Record<string, string> = {
   PAGE_LIMIT_EXCEEDED: "This document exceeds the configured page limit.",
   EXTRACTED_TEXT_LIMIT: "There is too much text in this agreement to process at once.",
   EXTRACTION_TIMEOUT: "Extraction timed out. Try a smaller file or a clearer scan.",
+  EXTRACTION_FAILED: "The document could not be read. Try exporting it again.",
+  INVALID_PDF: "The PDF could not be read. Export a fresh copy and try again.",
   INVALID_DOCX: "The Word document could not be read. Try exporting it to PDF.",
   JOB_INTERRUPTED: "The service stopped processing before this finished. You can try again.",
   MODEL_UNAVAILABLE: "The selected model was unavailable. Nothing was sent to another provider. Try local analysis or retry later.",
+  ANALYSIS_FAILED: "The analysis could not be completed. Please try again.",
   REPORT_FAILED: "The report could not be generated. Please try again.",
 };
 

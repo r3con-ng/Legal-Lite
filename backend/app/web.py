@@ -1,4 +1,5 @@
 import logging
+from ipaddress import IPv4Network, IPv6Address, IPv6Network, ip_address
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -33,8 +34,10 @@ MESSAGES: dict[str, tuple[int, str]] = {
     "INVALID_DOCX": (422, "The DOCX could not be read. Export a standard Word document and try again."),
     "DOCX_EXPANSION_LIMIT": (413, "The DOCX expands beyond the allowed size."),
     "PAGE_LIMIT_EXCEEDED": (413, "The document has too many pages."),
+    "EXTRACTED_TEXT_LIMIT": (413, "The document has too much text to review."),
+    "EXTRACTION_TIMEOUT": (422, "Reading this document took too long. Try a smaller file."),
     "DOCUMENT_NOT_READY": (409, "Wait for readable text before starting an analysis."),
-    "ANALYSIS_NOT_READY": (409, "Wait for an analysis to complete."),
+    "ANALYSIS_NOT_READY": (409, "Wait for the running analysis to complete, then try again."),
     "REPORT_NOT_READY": (409, "Wait for the report to finish generating."),
     "CLOUD_CONSENT_REQUIRED": (403, "Explicit consent is required for this cloud analysis."),
     "CLOUD_UNAVAILABLE": (503, "The cloud provider is not configured."),
@@ -43,15 +46,22 @@ MESSAGES: dict[str, tuple[int, str]] = {
 }
 
 
+def describe(code: str) -> tuple[str, int, str]:
+    """Normalise an unknown code to INTERNAL_ERROR so responses never leave the registry."""
+    if code in MESSAGES:
+        return code, *MESSAGES[code]
+    log.error("unknown_error_code code=%s", code)
+    return "INTERNAL_ERROR", *MESSAGES["INTERNAL_ERROR"]
+
+
 class APIError(HTTPException):
     def __init__(self, code: str):
-        status, message = MESSAGES[code]
+        self.code, status, message = describe(code)
         super().__init__(status, message, headers={"Retry-After": "30"} if status == 429 else None)
-        self.code = code
 
 
 def error_response(request: Request, code: str, status: int | None = None, headers=None) -> JSONResponse:
-    default, message = MESSAGES[code]
+    code, default, message = describe(code)
     return JSONResponse({"error": {"code": code, "message": message, "details": []},
                          "meta": {"request_id": request.state.request_id}}, status or default, headers=headers)
 
@@ -91,12 +101,49 @@ def require_report(db, report_id: UUID, owner: str) -> tuple[Report, str]:
     return row[0], row[1]
 
 
+IP_HEADER = "x-legal-lite-client-ip"
+_INTERNAL_NETWORKS = (
+    IPv4Network("10.0.0.0/8"), IPv4Network("172.16.0.0/12"), IPv4Network("192.168.0.0/16"),
+    IPv4Network("127.0.0.0/8"), IPv4Network("169.254.0.0/16"),
+    IPv6Network("::1/128"), IPv6Network("fc00::/7"), IPv6Network("fe80::/10"),
+)
+
+
+def internal_address(host: str) -> bool:
+    """True only for loopback, link-local, or private-network peers (not TEST-NET or public ranges)."""
+    try:
+        address = ip_address(host)
+    except ValueError:
+        return False
+    address = (address.ipv4_mapped if isinstance(address, IPv6Address) else None) or address
+    return any(address in network for network in _INTERNAL_NETWORKS)
+
+
+def client_ip(request: Request) -> str:
+    """Caller address, honouring a proxy-forwarded one only when the direct peer is internal.
+
+    The frontend proxy overwrites IP_HEADER, so a browser cannot choose its own key. Trusting it
+    only from an internal peer keeps throttling unspoofable if the API port is ever exposed.
+    """
+    peer = request.client.host if request.client else ""
+    forwarded = request.headers.get(IP_HEADER, "").strip()
+    if forwarded and internal_address(peer):
+        try:
+            address = ip_address(forwarded)
+        except ValueError:
+            pass
+        else:
+            return str((address.ipv4_mapped if isinstance(address, IPv6Address) else None) or address)
+    return peer or "unknown"
+
+
 class RequestGuard:
     """Request IDs, safe errors, CSRF checks, and a byte limit even for streamed bodies."""
 
-    def __init__(self, app, settings: Settings):
+    def __init__(self, app, settings: Settings, upload_path: str):
         self.app = app
         self.origins = set(settings.cors_origins)
+        self.upload_path = upload_path
         self.upload_cap = settings.max_upload_bytes + 64 * 1024  # multipart headers/fields
         self.hosted = settings.hosted
 
@@ -108,7 +155,7 @@ class RequestGuard:
         scope.setdefault("state", {})["request_id"] = request_id
         request = Request(scope, receive)
         headers = Headers(scope=scope)
-        uploaded = scope["path"].rstrip("/") == "/api/v1/documents/upload"
+        uploaded = scope["path"].rstrip("/") == self.upload_path
         cap = self.upload_cap if uploaded else 64 * 1024
         seen, started, response_status = 0, False, 500
 

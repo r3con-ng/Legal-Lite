@@ -59,3 +59,7 @@ Operators are responsible for:
 - reviewing retention, account lifecycle, and abuse controls before a multi-user deployment.
 
 See the [deployment guide](docs/DEPLOYMENT.md) for configuration and operational guidance.
+
+## Known tradeoffs
+
+- **Registration reveals whether an email is registered.** `POST /auth/register` returns `409 ACCOUNT_EXISTS`, so an unauthenticated caller can test addresses. Login keeps a constant-time dummy verification to avoid the same signal. This is accepted for the current deployment model; a verification-email flow would remove it but adds an email provider and account-recovery surface. Operators who must hide account membership should gate registration at the proxy or disable it.

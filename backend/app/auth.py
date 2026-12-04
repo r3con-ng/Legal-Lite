@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .db import AuthSession, User, as_utc, utcnow
 from .schemas import Credentials, Envelope, UserInfo
-from .web import RT, APIError, ok
+from .web import RT, APIError, client_ip, ok
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 COOKIE = "legal_lite_session"
@@ -56,7 +56,7 @@ def issue(db, request: Request, response: Response, runtime: RT, user: User):
 
 
 def throttle(request: Request, runtime: RT, action: str, email: str):
-    ip = request.client.host if request.client else "unknown"
+    ip = client_ip(request)
     runtime.rate.check(action, ip, 20, 600)
     runtime.rate.check(f"{action}-identity", digest(ip + "\0" + email), 8, 600)
 
