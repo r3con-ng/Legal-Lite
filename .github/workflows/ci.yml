@@ -46,7 +46,8 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
-      - run: python -m pip install -r backend/requirements-dev.txt
+      # Keep runtime-only adapters available during integration-test collection.
+      - run: python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
       - run: python -m pytest -q tests/test_postgres.py
         env:
           TEST_POSTGRES_URL: postgresql+psycopg://legal_lite:postgres@127.0.0.1:5432/legal_lite
