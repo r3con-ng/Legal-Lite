@@ -35,7 +35,9 @@ test("public landing explains the project before opening a separate workspace", 
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Review an agreement." })).toBeVisible();
   await page.getByRole("link", { name: "Legal Lite", exact: true }).click();
-  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page.getByRole("heading", { name: "Review an agreement." })).toBeVisible();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const signIn = page.getByRole("dialog", { name: "Sign in to Legal Lite" });
   await expect(signIn).toBeVisible();
   await page.keyboard.press("Escape");
@@ -126,6 +128,15 @@ test("private workspace uploads, analyzes, reopens saved chat, downloads, and de
   await expect(page.getByText("No agreements yet")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const login = page.getByRole("dialog", { name: "Sign in to Legal Lite" });
+  await login.getByRole("textbox", { name: "Email" }).fill(email);
+  await login.getByLabel("Password").fill("synthetic-playwright-only");
+  await login.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.getByRole("link", { name: "Legal Lite", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 });
 
 test("live review uses an existing session and private views recover when it expires", async ({ page }) => {
@@ -186,9 +197,10 @@ test("workspace theme changes the review and stays selected across pages and rel
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await page.getByRole("link", { name: "Legal Lite", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Read between the legal lines." })).toBeVisible();
-  await expect(mode).toHaveCount(0);
-  await page.getByRole("link", { name: "Try a sample", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page.getByRole("heading", { name: "Review an agreement." })).toBeVisible();
+  await expect(mode).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Try a sample" }).click();
   await expect(mode).toHaveAttribute("aria-pressed", "true");
   await mode.click();
   await page.reload();

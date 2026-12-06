@@ -176,7 +176,7 @@ export function WorkspaceApp({ initialLocation, initialTheme, startSignIn }: {
     <a className="skip-link" href="#main-content">Skip to content</a>
     <header className="workspace-header">
       <div className="site-width workspace-nav-row">
-        <Brand />
+        <Brand href={workspacePath} />
         <nav className="workspace-nav" aria-label="Workspace">
           <button type="button" aria-current={view === "new" ? "page" : undefined} onClick={openUpload}><FilePlus2 size={17} aria-hidden="true" /> New analysis</button>
           <button type="button" aria-current={view === "documents" ? "page" : undefined} onClick={openLibrary}><FolderOpen size={17} aria-hidden="true" /> My documents</button>
