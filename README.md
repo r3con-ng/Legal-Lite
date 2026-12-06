@@ -6,6 +6,8 @@ Legal Lite is a privacy-first document assistant for Indian rental agreements. I
 
 > Legal Lite provides document understanding and general legal information, not legal advice. Attention flags are review prompts, not findings about legality, enforceability, or validity. Consult a qualified lawyer before making legal decisions.
 
+![Legal Lite live dashboard](docs/demo/live-dashboard.png)
+
 ## Overview
 
 The project pairs a Next.js workspace with a FastAPI service, private document storage, deterministic review checks, and optional local inference through Ollama. The public sample runs entirely in the browser, while the private workspace supports PDF and DOCX uploads, clause review, document-grounded chat, and PDF exports.

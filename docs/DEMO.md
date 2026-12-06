@@ -26,6 +26,13 @@ The walkthrough takes about two minutes.
 4. In **Ask a question**, select **When is my deposit returned?** and choose **Ask**. Show the missing-deadline answer and its page citation. The signed-out sample has three prepared questions, not open-ended model chat.
 5. Choose **Export PDF**. The [precomputed sample report](../frontend/public/demo/review.pdf) includes both languages and the evidence. Explain that real uploads and chat are private, local inference is the default, and cloud explanation requests are off unless enabled and expressly selected. Close with: “For document understanding only, not legal advice.”
 
+## Current deployed screenshots
+
+Captured from the live Vercel deployment on 6 December 2026. These show the public landing page at desktop and phone widths; they do not imply that every private-workspace integration has been verified in production.
+
+- [Desktop landing page](demo/live-dashboard.png)
+- [Mobile landing page](demo/live-mobile.png)
+
 ## Offline screenshots
 
 | Step | Image |
