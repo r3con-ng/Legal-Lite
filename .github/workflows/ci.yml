@@ -18,7 +18,8 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
-      - run: python -m pip install -r backend/requirements-dev.txt
+      # Install the runtime lock as well: integration tests import runtime-only adapters such as vercel-blob.
+      - run: python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
       - run: python -m ruff check backend tests sample_docs
       - run: python -m pytest -q
 
