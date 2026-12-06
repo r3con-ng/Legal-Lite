@@ -19,6 +19,7 @@ from .clauses import (
     compact,
     quote_excerpt,
     review_clause,
+    review_termination_asymmetry,
     segment,
 )
 from .config import Settings
@@ -184,7 +185,10 @@ def analyze_pages(pages: list[Page], opts: AnalyzeRequest, selected_model: Model
                               "References are only general background. ")
     deadline = time.monotonic() + settings.model_budget_seconds
     available, model_used, fallback = selected_model, False, False
-    for index, span in enumerate(segment(source), 1):
+    spans = segment(source)
+    for index, span in enumerate(spans, 1):
+        if span.analysis_excluded:
+            continue
         clause_id = new_id()
         category = classify(span)
         explanations = None
@@ -259,6 +263,18 @@ def analyze_pages(pages: list[Page], opts: AnalyzeRequest, selected_model: Model
                 confidence="low" if shaky else review.confidence, origin="rule"))
             extra = [item for item in extra if item.title.casefold() != review.title.casefold()]
         observations.extend(extra)
+    if opts.include_risk_observations and (asymmetry := review_termination_asymmetry(spans)):
+        span, review = asymmetry
+        clause = next((item for item in clauses if item.offset_start == span.start), None)
+        if clause:
+            excerpt_offset = span.text.index(review.excerpt)
+            refs = [ref for ref in lookup(review.excerpt) if ref.source_id in REVIEW_REFERENCES["termination"]]
+            observations.append(ObservationInfo(
+                observation_id=new_id(), clause_id=clause.clause_id,
+                page_number=source.page_at(span.start + excerpt_offset), category=review.category,
+                level=review.level, title=review.title, reason=review.reason,
+                supporting_excerpt=review.excerpt, suggested_question=review.question,
+                legal_source_ids=[ref.source_id for ref in refs[:1]], confidence=review.confidence, origin="rule"))
     counted = Counter(c.category for c in clauses if c.category != "other")
     en_topics = ", ".join(TOPICS[k][0].lower() for k, _ in counted.most_common(6))
     hi_topics = ", ".join(TOPICS[k][1] for k, _ in counted.most_common(6))

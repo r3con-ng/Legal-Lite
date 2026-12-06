@@ -77,6 +77,49 @@ def test_segment_spans_preserve_all_nonspacing_text(pages):
     assert re.sub(r"\s", "", source.text) == re.sub(r"\s", "", "".join(part.text for part in parts))
 
 
+def test_rental_review_fixture_keeps_testing_notes_out_and_flags_material_concerns(settings):
+    text = """RESIDENTIAL RENTAL AGREEMENT
+4. Security Deposit
+The Landlord may deduct documented bills. The balance shall be returned within thirty days after vacant possession.
+5. Repairs and Maintenance
+The Landlord shall arrange repairs to essential services. The Tenant is responsible for damage caused by the Tenant.
+6. Entry and Inspection
+The Landlord may enter for inspection or repairs. Except in an emergency, the Landlord shall give 24 hours' notice.
+7. Unilateral Access and Possession
+The Landlord may enter at any time, without notice or the Tenant's consent, and may change the locks or remove belongings without approaching any court.
+9. Restrictions and Penalties
+The Landlord may impose any penalty considered appropriate, including up to INR 50,000 for a minor disturbance, without giving reasons or an opportunity to respond.
+10. Termination by Tenant
+The Tenant may terminate by giving thirty days' written notice.
+11. Termination by Landlord
+The Landlord may terminate by giving one day's notice.
+12. Indemnity and Liability
+The Tenant is responsible for every loss regardless of cause, including the Landlord's negligence, and waives all claims.
+16. Signatures
+LANDLORD | TENANT
+Testing Notes (not part of the agreement)
+Expected test coverage includes rent, deposit, and repairs. This text mentions no clear deposit deadline.
+"""
+    page = Page(1, text, "docx", "good", text)
+    result = analyze_pages([page], AnalyzeRequest(), None, lambda _: [], settings)
+    by_id = {clause.clause_id: clause for clause in result.clauses}
+    titles = {clause.title for clause in result.clauses}
+    assert "Testing Notes (not part of the agreement)" not in titles
+    assert not any("Expected test coverage" in clause.original_text for clause in result.clauses)
+
+    flags = {item.title: item for item in result.observations}
+    assert set(flags) == {
+        "Unrestricted entry or possession", "Discretionary penalty terms",
+        "Different termination notice periods", "Broad liability wording",
+    }
+    for item in flags.values():
+        assert item.supporting_excerpt in by_id[item.clause_id].original_text
+        assert item.page_number == 1
+    deposit = next(clause for clause in result.clauses if clause.category == "deposit")
+    assert "within thirty days" in deposit.original_text
+    assert "Maintenance responsibility is unclear" not in flags
+
+
 @pytest.mark.parametrize("index", range(len(DEMO["clauses"])))
 def test_synthetic_clause_alignment_and_bilingual_examples(settings, index):
     pages = extract_pdf(SAMPLE.read_bytes(), settings, "en")

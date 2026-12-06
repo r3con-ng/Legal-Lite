@@ -50,18 +50,25 @@ class Span:
     page_start: int
     page_end: int
     heading: str
+    analysis_excluded: bool = False
 
 
 def segment(source: TextMap) -> list[Span]:
     boundaries: dict[int, str] = {}
+    excluded_from: int | None = None
     for match in re.finditer(r"[^\n]+", source.text):
         line = match.group().strip()
         if not line:
             continue
         numbered = NUMBERED.match(line)
         title = line[numbered.end():] if numbered else line
-        if numbered or HEADING.match(line) or (line.isupper() and 2 <= len(line.split()) <= 8 and len(line) < 76):
-            boundaries[match.start()] = title.split(":", 1)[0][:100] if len(title) <= 110 or ":" in title else ""
+        if (numbered or HEADING.match(line) or
+                re.match(r"^testing notes\s*\(not part of the agreement\)", line, re.I) or
+                (line.isupper() and 2 <= len(line.split()) <= 8 and len(line) < 76)):
+            heading = title.split(":", 1)[0][:100] if len(title) <= 110 or ":" in title else ""
+            boundaries[match.start()] = heading
+            if re.match(r"^testing notes\s*\(not part of the agreement\)", line, re.I):
+                excluded_from = match.start()
     if not boundaries or list(boundaries) == [0]:
         for match in re.finditer(r"\n[ \t]*\n+", source.text):
             boundaries.setdefault(match.end(), "")
@@ -74,7 +81,8 @@ def segment(source: TextMap) -> list[Span]:
             continue
         first = start + len(bit) - len(bit.lstrip())
         last = first + len(body)
-        spans.append(Span(body, first, last, source.page_at(first), source.page_at(last - 1), boundaries[start]))
+        spans.append(Span(body, first, last, source.page_at(first), source.page_at(last - 1),
+                          boundaries[start], excluded_from is not None and first >= excluded_from))
     return spans
 
 
@@ -136,6 +144,17 @@ def review_clause(category: Category, text: str) -> Review | None:
                kind: RiskCategory = "contractual_ambiguity") -> Review:
         return Review(kind, level, title, reason, quote_excerpt(text, cue), question)
 
+    if has(r"\b(?:landlord|owner|lessor)\b.{0,90}\b(?:enter|access|change the locks?|remove the tenant['’]?s belongings)\b") and has(
+        r"\b(?:without (?:notice|consent|court|a court order)|at any time|change the locks?|remove the tenant['’]?s belongings)\b"):
+        return result("Unrestricted entry or possession", "The wording allows entry or changes to possession without notice, consent, or a stated process.",
+                      "What notice and process should apply before entry or changing the locks?",
+                      r"enter|change the locks?|remove the tenant['’]?s belongings", "high", "commercial_concern")
+
+    if category == "penalty" and has(r"\b(?:any penalty|penalty considered appropriate|at (?:the )?landlord['’]?s discretion|without (?:giving )?reasons|without (?:an )?opportunity to respond)\b"):
+        return result("Discretionary penalty terms", "The wording gives one party broad discretion to set or impose penalties without a clear process.",
+                      "Can the penalty amount, reasons, and response process be stated clearly?",
+                      r"penalt|without (?:giving )?reasons|opportunity to respond", "high", "commercial_concern")
+
     if category == "deposit" and not in_sentence(
         rf"(?:refund\w*|return\w*|वापस\w*).{{0,70}}(?:{DURATION}|\bimmediately\b|on the date of|on handover|at handover|upon handover)|"
         rf"(?:{DURATION}).{{0,45}}(?:refund\w*|return\w*|वापस)|\bnon[- ]?refundable\b|वापस नहीं"
@@ -166,7 +185,9 @@ def review_clause(category: Category, text: str) -> Review | None:
     ):
         return result("Automatic renewal details are unclear", "This passage mentions automatic renewal without clearly specifying both the renewed terms or period and how to opt out.",
                       "What changes on renewal, and when and how can either side opt out?", r"automat|renew|नवीनीकरण")
-    if category == "maintenance" and not in_sentence(
+    has_repair_commitment = has(r"\b(?:repairs?|maintenance|upkeep)\b.{0,65}\b(?:arrang\w*|discuss\w*|necessary|as needed|expense|cost|pay\w*)\b|"
+                                r"\b(?:arrang\w*|discuss\w*|pay\w*)\b.{0,65}\b(?:repairs?|maintenance|upkeep)\b")
+    if category == "maintenance" and has_repair_commitment and not in_sentence(
         r"\b(?:tenant|landlord|owner|lessor|lessee)\b .{0,18}?\b(?:shall |must |will )?(?:is responsible for|arrang\w*|mak\w*|pay\w* for|"
         r"handl\w*|perform\w*|cover\w*|carry out)\b.{0,65}\b(?:repairs?|maintenance|upkeep)|"
         r"\b(?:tenant|landlord|owner|lessor|lessee) (?:shall|must|will) (?:maintain|repair)\b|"
@@ -174,4 +195,55 @@ def review_clause(category: Category, text: str) -> Review | None:
     ):
         return result("Maintenance responsibility is unclear", "This passage does not clearly say who should arrange or pay for the work.",
                       "Who arranges and pays for routine upkeep and major repairs?", r"maintenan|repairs?|मरम्मत")
+    return None
+
+
+def review_termination_asymmetry(spans: list[Span]) -> tuple[Span, Review] | None:
+    """Compare explicit landlord and tenant notice periods across termination passages."""
+    word_numbers = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+                    "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11,
+                    "twelve": 12, "fourteen": 14, "fifteen": 15, "twenty": 20,
+                    "thirty": 30, "forty-five": 45, "sixty": 60, "ninety": 90}
+
+    def period(text: str, actor: str) -> tuple[int, str] | None:
+        for sentence in re.split(r"(?<=[.!?])\s+", compact(text)):
+            if not re.search(rf"\b{actor}\b", sentence, re.I) or not re.search(r"terminat|vacat|move out", sentence, re.I):
+                continue
+            match = re.search(rf"({DURATION})(?:['’]s?)?\s+(?:of\s+)?(?:written\s+)?notice|notice\s+(?:of\s+)?({DURATION})", sentence, re.I)
+            if not match:
+                continue
+            phrase = match.group(1) or match.group(2)
+            count = re.match(r"\d+", phrase)
+            if count:
+                value = int(count.group())
+            else:
+                word = phrase.split()[0].casefold()
+                value = word_numbers.get(word, -1)
+            if value >= 0:
+                unit = re.search(r"(?:days?|weeks?|months?|years?)\b", phrase, re.I)
+                multiplier = {"day": 1, "days": 1, "week": 7, "weeks": 7,
+                              "month": 30, "months": 30, "year": 365, "years": 365}
+                normalized = value * multiplier.get(unit.group().casefold(), 1) if unit else value
+                return normalized, sentence
+        return None
+
+    landlord = tenant = None
+    landlord_span = None
+    for span in spans:
+        if span.analysis_excluded:
+            continue
+        landlord_period = period(span.text, "landlord")
+        tenant_period = period(span.text, "tenant")
+        if landlord_period:
+            landlord, landlord_span = landlord_period, span
+        if tenant_period:
+            tenant = tenant_period
+    if landlord and tenant and landlord[0] != tenant[0] and landlord_span:
+        review = Review(
+            "contractual_ambiguity", "medium", "Different termination notice periods",
+            f"The landlord's notice period differs from the tenant's ({landlord[0]} versus {tenant[0]} days).",
+            quote_excerpt(landlord_span.text, r"\b(?:landlord|terminat)\b"),
+            "Can the termination notice period and process be made consistent for both parties?",
+        )
+        return landlord_span, review
     return None
