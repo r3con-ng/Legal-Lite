@@ -83,17 +83,15 @@ class Ollama:
 
 
 class CloudProvider:
-    """OpenAI-compatible hosted inference adapter for optional cloud providers."""
+    """OpenAI-compatible request adapter for the supported Gemini and Groq endpoints."""
 
     ENDPOINTS = {
         "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         "groq": "https://api.groq.com/openai/v1/chat/completions",
-        "openai": "https://api.openai.com/v1/chat/completions",
     }
     DEFAULT_MODELS = {
         "gemini": "gemini-2.5-flash",
         "groq": "openai/gpt-oss-20b",
-        "openai": "gpt-4.1-mini",
     }
 
     def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None):
@@ -114,9 +112,6 @@ class CloudProvider:
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
             ],
         }
-        if self.provider == "openai":
-            body["max_completion_tokens"] = body.pop("max_tokens")
-            body["store"] = False
         try:
             with httpx.Client(
                 trust_env=False,

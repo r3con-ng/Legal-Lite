@@ -138,7 +138,7 @@ Run `vercel storage status` and confirm that Preview and Production list differe
 
 ## Optional cloud explanations
 
-Keep the cloud route disabled unless you have evaluated the provider terms and obtained the necessary user permission. Configure `CLOUD_INFERENCE_ENABLED=true` and set `CLOUD_PROVIDER_API_KEY` through your environment or secret manager, with a supported `CLOUD_MODEL` (default `gpt-4.1-mini`). Capabilities will then show the explicit per-analysis opt-in.
+Keep the cloud route disabled unless you have evaluated the provider terms and obtained the necessary user permission. Only `gemini` and `groq` are supported; direct OpenAI API calls are not. Configure `CLOUD_INFERENCE_ENABLED=true`, select `CLOUD_PROVIDER`, and set `CLOUD_PROVIDER_API_KEY` through your environment or secret manager. Leave `CLOUD_MODEL` blank to use the selected provider default, or set a model supported by that provider. Capabilities will then show the explicit per-analysis opt-in. Cloud quotas and pricing can change, so keep the route disabled to avoid cloud charges.
 
 Redaction is allowlist-based, not a guarantee of anonymity; the provider only sees the surviving terms and metadata for the selected explanation request. Chat, translation, and model failures do not invoke the cloud route. Never use a live key in screenshots or tests, and do not include keys in image builds. Before enabling it for users, verify non-consent, consent, failure, and provider retention on the target setup.
 

@@ -241,7 +241,7 @@ def test_cloud_consent_redaction_and_no_silent_routing(client, app, settings):
 
     def cloud(req):
         calls.append(json.loads(req.content))
-        assert req.url.host == "api.openai.com"
+        assert req.url.host == "api.groq.com"
         result = {"explanations": {"en": {"plain_language": "The tenant pays rent."},
                                    "hi": {"plain_language": "किरायेदार किराया देता है।"}}}
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(result)}}]})
@@ -255,7 +255,7 @@ def test_cloud_consent_redaction_and_no_silent_routing(client, app, settings):
     cloud_options = {"inference": {"provider": "cloud", "cloud_consent": True}}
     expect_error(client.post(api, json=cloud_options), 503, "CLOUD_UNAVAILABLE")
     rt.cloud = CloudProvider(settings.model_copy(update={
-        "cloud_provider": "openai",
+        "cloud_provider": "groq",
         "cloud_provider_api_key": Settings(cloud_provider_api_key="placeholder").cloud_provider_api_key,
     }), httpx.MockTransport(cloud))
     expect_error(client.post(api, json={"inference": {"provider": "cloud"}}), 403, "CLOUD_CONSENT_REQUIRED")
@@ -270,7 +270,7 @@ def test_cloud_consent_redaction_and_no_silent_routing(client, app, settings):
         assert set(payload) == {"languages", "category_hint", "redacted_terms"}
         words = set(payload["redacted_terms"].split())
         assert words <= CLOUD_WORDS | {"[withheld]"}
-        assert "[withheld]" in words and sent["store"] is False
+        assert "[withheld]" in words and "max_tokens" in sent and "store" not in sent
     clause = data(client.get(f"{path}/clauses"))[0]
     assert all(item["uncertain"] for item in clause["explanations"].values())
     cloud_calls = len(calls)
