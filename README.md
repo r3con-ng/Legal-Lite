@@ -10,7 +10,7 @@ Legal Lite is a privacy-first document assistant for Indian rental agreements. I
 
 ## Overview
 
-The project pairs a Next.js workspace with a FastAPI service, private document storage, deterministic review checks, and optional local inference through Ollama. The public sample runs entirely in the browser, while the private workspace supports PDF and DOCX uploads, clause review, document-grounded chat, and PDF exports.
+The project pairs a Next.js workspace with a FastAPI service, private document storage, deterministic review checks, and optional local inference through Ollama. The public sample runs entirely in the browser, while the private workspace supports PDF and DOCX uploads, clause review, document-grounded chat, and PDF exports. Local development enables the Ollama path by default, but it requires a reachable private Ollama instance and an installed model. Hosted preview and production environments disable local inference by default; the hosted sample can run without a model.
 
 The current scope is Indian rental agreements. The legal corpus covers a limited set of provisions from the Transfer of Property Act, 1882. It does not determine which laws apply to a particular tenancy or replace professional legal review.
 
@@ -22,7 +22,7 @@ The current scope is Indian rental agreements. The legal corpus covers a limited
 - Evidence-linked attention flags for ambiguity and review concerns
 - Document-grounded questions with page and legal-source citations
 - Private, expiring PDF reports
-- Local inference by default, with an optional consent-gated cloud route
+- Local Ollama inference in development; hosted deployments disable it by default. Deterministic rules and prepared fallbacks remain available when a model is disabled or unavailable
 - An offline sample that works without an account, API, or model
 
 ## Quick start
@@ -131,7 +131,7 @@ Do not commit real credentials. Production deployments require PostgreSQL with p
 
 ## Privacy and responsible use
 
-Uploaded documents, extracted text, chats, and reports are private to their account. Local inference is the default. Cloud explanations are disabled unless the operator enables them and the user explicitly selects that route for an analysis; the cloud request sends only allowlisted terms, which can still reveal context. Chat and standalone translation do not use the cloud route.
+Uploaded documents, extracted text, chats, and reports are private to their account. Local development enables the Ollama path by default, but it requires a reachable private instance and installed model. Hosted preview and production environments disable local inference by default and can run without a model. Cloud explanations are disabled unless the operator enables them and the user explicitly selects that route for an analysis; the cloud request sends only allowlisted terms, which can still reveal context. Chat and standalone translation do not use the cloud route.
 
 Use synthetic documents for demos, tests, and screenshots. Do not include real agreements, personal information, credentials, or model weights in the repository. See the [architecture guide](docs/ARCHITECTURE.md) and [deployment guide](docs/DEPLOYMENT.md) for details, and report vulnerabilities according to [SECURITY.md](SECURITY.md).
 

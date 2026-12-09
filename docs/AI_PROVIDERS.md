@@ -4,7 +4,7 @@ Legal-Lite must remain usable without a hosted AI API key. The deterministic rul
 
 ## Modes
 
-- **Local development:** Ollama is preferred. Install Ollama, pull the configured model (default `qwen2.5:7b-instruct`), and set `OLLAMA_ENABLED=true`. The default Ollama URL is `http://127.0.0.1:11434`.
+- **Local development:** the Ollama path is enabled by default. Install Ollama and pull the configured model (default `qwen2.5:7b-instruct`). Set `OLLAMA_ENABLED=true` explicitly if your local environment overrides the default. The default Ollama URL is `http://127.0.0.1:11434`.
 - **Hosted demo:** leave `CLOUD_INFERENCE_ENABLED=false` and `OLLAMA_ENABLED=false`. Reviews use extraction, rules, prepared examples, and deterministic fallback explanations. Vercel cannot reach Ollama on a developer's laptop at `127.0.0.1`.
 - **Optional hosted inference:** enable only after creating a provider key, adding it as a Vercel Secret, and reviewing that provider's data-use terms. A provider outage, invalid response, or quota limit falls back to rules; the request is not silently sent to another provider or to local AI.
 
