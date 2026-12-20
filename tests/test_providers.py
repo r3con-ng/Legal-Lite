@@ -2,6 +2,7 @@ import json
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
 from backend.app.config import Settings
 from backend.app.models import CloudProvider
@@ -9,7 +10,6 @@ from backend.app.models import CloudProvider
 CASES = [
     ("gemini", "generativelanguage.googleapis.com", "gemini-2.5-flash"),
     ("groq", "api.groq.com", "openai/gpt-oss-20b"),
-    ("openai", "api.openai.com", "gpt-4.1-mini"),
 ]
 
 
@@ -36,14 +36,15 @@ def test_cloud_provider_sends_an_openai_compatible_body(provider, host, model):
     assert cloud.raw("system", {"redacted_terms": "rent"}, {"type": "object"}, None) == "{}"
     assert sent["model"] == model
     assert sent["messages"][0]["role"] == "system"
-    if provider == "openai":
-        assert sent["store"] is False
-        assert "max_completion_tokens" in sent and "max_tokens" not in sent
-    else:
-        assert "max_tokens" in sent and "store" not in sent
+    assert "max_tokens" in sent and "store" not in sent
 
 
 def test_cloud_model_override_wins_over_the_provider_default():
     cloud = CloudProvider(Settings(cloud_provider="groq", cloud_model="synthetic-model",
                                    cloud_provider_api_key="placeholder"))
     assert cloud.name == "synthetic-model"
+
+
+def test_paid_openai_provider_is_not_supported():
+    with pytest.raises(ValidationError):
+        Settings(cloud_provider="openai")
