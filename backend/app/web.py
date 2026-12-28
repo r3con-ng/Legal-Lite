@@ -1,4 +1,5 @@
 import logging
+import os
 from ipaddress import IPv4Network, IPv6Address, IPv6Network, ip_address
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -120,14 +121,16 @@ def internal_address(host: str) -> bool:
 
 
 def client_ip(request: Request) -> str:
-    """Caller address, honouring a proxy-forwarded one only when the direct peer is internal.
+    """Honour the frontend's header only on the private Vercel service binding.
 
-    The frontend proxy overwrites IP_HEADER, so a browser cannot choose its own key. Trusting it
-    only from an internal peer keeps throttling unspoofable if the API port is ever exposed.
+    Internal peer addresses alone do not establish proxy identity. Local Compose uses the
+    observed peer (Caddy/Uvicorn supplies it in the HTTPS overlay).
     """
     peer = request.client.host if request.client else ""
-    forwarded = request.headers.get(IP_HEADER, "").strip()
-    if forwarded and internal_address(peer):
+    values = request.headers.getlist(IP_HEADER)
+    forwarded = values[0].strip() if len(values) == 1 else ""
+    hosted = os.environ.get("VERCEL") == "1" and os.environ.get("VERCEL_ENV") in {"preview", "production"}
+    if hosted and forwarded and "%" not in forwarded and internal_address(peer):
         try:
             address = ip_address(forwarded)
         except ValueError:

@@ -85,29 +85,41 @@ def test_oversized_non_upload_request_is_rejected(client):
     expect_error(response, 413, "REQUEST_TOO_LARGE")
 
 
-def test_client_ip_prefers_forwarded_address_from_internal_peer():
+def test_client_ip_prefers_forwarded_address_from_internal_peer(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
     assert client_ip(request_from("172.18.0.2", "203.0.113.9")) == "203.0.113.9"
     assert client_ip(request_from("127.0.0.1", "198.51.100.4")) == "198.51.100.4"
 
 
-def test_client_ip_ignores_forwarded_address_from_public_peer():
+def test_client_ip_ignores_forwarded_address_from_public_peer(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
     assert client_ip(request_from("8.8.8.8", "203.0.113.9")) == "8.8.8.8"
 
 
-def test_client_ip_ignores_malformed_forwarded_address():
+def test_client_ip_ignores_malformed_forwarded_address(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
     assert client_ip(request_from("10.0.0.5", "not-an-ip")) == "10.0.0.5"
 
 
-def test_client_ip_normalises_ipv4_mapped_addresses():
+def test_client_ip_normalises_ipv4_mapped_addresses(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
     assert client_ip(request_from("::ffff:10.0.0.5", "::ffff:203.0.113.9")) == "203.0.113.9"
 
 
-def test_client_ip_falls_back_when_the_peer_is_unknown():
+def test_client_ip_falls_back_when_the_peer_is_unknown(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
     assert client_ip(request_from(None, "203.0.113.9")) == "unknown"
     assert client_ip(request_from("10.0.0.5")) == "10.0.0.5"
 
 
-def test_login_throttle_separates_clients_behind_an_internal_proxy():
+def test_login_throttle_separates_clients_behind_an_internal_proxy(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
     recorder = RateRecorder()
     runtime = SimpleNamespace(rate=recorder)
     throttle(request_from("172.18.0.2", "203.0.113.9"), runtime, "login", "renter@example.com")
@@ -116,11 +128,43 @@ def test_login_throttle_separates_clients_behind_an_internal_proxy():
     assert len(set(recorder.keys)) == 4
 
 
-def test_login_throttle_ignores_spoofed_header_from_public_peer():
+def test_login_throttle_ignores_spoofed_header_from_public_peer(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
     first, second = RateRecorder(), RateRecorder()
     throttle(request_from("8.8.8.8", "203.0.113.9"), SimpleNamespace(rate=first), "login", "renter@example.com")
     throttle(request_from("8.8.8.8", "198.51.100.4"), SimpleNamespace(rate=second), "login", "renter@example.com")
     assert first.keys == second.keys
+
+
+def test_local_proxy_header_never_sets_client_identity(monkeypatch):
+    monkeypatch.delenv("VERCEL", raising=False)
+    assert client_ip(request_from("172.18.0.2", "203.0.113.9")) == "172.18.0.2"
+    assert client_ip(request_from("127.0.0.1", "198.51.100.4")) == "127.0.0.1"
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "development")
+    assert client_ip(request_from("172.18.0.2", "203.0.113.9")) == "172.18.0.2"
+
+
+def test_vercel_rejects_multiple_and_scoped_addresses(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    peer = "172.18.0.2"
+    assert client_ip(request_from(peer, "203.0.113.9, 198.51.100.4")) == peer
+    assert client_ip(request_from(peer, "fe80::1%eth0")) == peer
+    scope = {"type": "http", "client": (peer, 1234), "headers": [
+        (IP_HEADER.encode(), b"203.0.113.9"), (IP_HEADER.encode(), b"198.51.100.4"),
+    ]}
+    assert client_ip(Request(scope)) == peer
+
+
+def test_register_throttle_ignores_spoofing_on_local_proxy(monkeypatch):
+    monkeypatch.delenv("VERCEL", raising=False)
+    first, second = RateRecorder(), RateRecorder()
+    throttle(request_from("172.18.0.2", "203.0.113.9"), SimpleNamespace(rate=first), "register", "renter@example.com")
+    throttle(request_from("172.18.0.2", "198.51.100.4"), SimpleNamespace(rate=second), "register", "renter@example.com")
+    assert first.keys == second.keys
+    assert first.keys[0] == "172.18.0.2"
 
 
 def test_document_list_query_count_does_not_grow_with_documents(client, app):
