@@ -34,10 +34,11 @@ function unavailable(message: string): Response {
 }
 
 function clientAddress(request: Request): string | null {
-  // The last hop is the address the nearest proxy observed. Documented topologies use one proxy hop.
-  const forwarded = request.headers.get("x-forwarded-for");
-  const candidate = forwarded?.split(",").at(-1)?.trim() ?? "";
-  return isIP(candidate) ? candidate : null;
+  // Only the Vercel ingress supplies this header; Fetch Request has no socket peer.
+  // Local Compose deliberately falls back to the API's observed peer.
+  if (process.env.VERCEL !== "1" || !["preview", "production"].includes(process.env.VERCEL_ENV ?? "")) return null;
+  const candidate = request.headers.get("x-vercel-forwarded-for")?.trim() ?? "";
+  return isIP(candidate) && !candidate.includes("%") ? candidate : null;
 }
 
 async function forward(request: Request): Promise<Response> {
@@ -51,9 +52,11 @@ async function forward(request: Request): Promise<Response> {
     target.search = incoming.search;
     const client = clientAddress(request);
     const headers = proxyHeaders(request.headers);
-    for (const name of ["host", "content-length", "forwarded", "x-forwarded-for", "x-forwarded-host",
-      "x-forwarded-proto", "x-legal-lite-client-ip"]) {
-      headers.delete(name);
+    for (const name of Array.from(headers.keys())) {
+      if (name.startsWith("x-forwarded-") || ["host", "content-length", "forwarded", "x-real-ip",
+        "x-vercel-forwarded-for", "x-legal-lite-client-ip"].includes(name)) {
+        headers.delete(name);
+      }
     }
     if (client) headers.set("x-legal-lite-client-ip", client);
     headers.set("accept-encoding", "identity");

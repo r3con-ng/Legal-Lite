@@ -8,7 +8,9 @@
 	}
 	@api path /api/v1/*
 	handle @api {
-		reverse_proxy backend:8000
+		reverse_proxy backend:8000 {
+			header_up -x-legal-lite-client-ip
+		}
 	}
 	handle {
 		reverse_proxy frontend:3000
